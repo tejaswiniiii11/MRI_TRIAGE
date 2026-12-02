@@ -65,6 +65,20 @@ class MeanPooling(nn.Module):
         return patient_embeddings, None
 
 
+class MaxPooling(nn.Module):
+    """Baseline Masked Max Pooling Aggregator across slices."""
+    def __init__(self):
+        super().__init__()
+
+    def forward(self, embeddings, positions=None, mask=None):
+        if mask is not None:
+            masked_emb = embeddings.masked_fill(~mask.unsqueeze(-1), -1e9)
+            patient_embeddings = masked_emb.max(dim=1).values
+        else:
+            patient_embeddings = embeddings.max(dim=1).values
+        return patient_embeddings, None
+
+
 class StandardAttentionPooling(nn.Module):
     """Standard Attention Pooling Aggregator (without position info)."""
     def __init__(self, in_dim=768, hidden_dim=128):
@@ -98,6 +112,8 @@ class Module1Classifier(nn.Module):
             self.pooler = PositionAwareAttentionPooling(in_dim=emb_dim)
         elif pooling_type == "attention":
             self.pooler = StandardAttentionPooling(in_dim=emb_dim)
+        elif pooling_type == "max":
+            self.pooler = MaxPooling()
         elif pooling_type == "mean":
             self.pooler = MeanPooling()
         else:

@@ -19,6 +19,24 @@ Two main clinical experiments (ablations) are supported:
 
 ### 🏆 Model Checkpoints & Benchmark Performance
 
+#### 🥇 v3 Promoted Best Model (DINOv2-Base + Attention Pooling, Age-Independent)
+- **Age-Independent v3** (`checkpoints/best_module1_age_independent_v3.pt`):
+  - **Test ROC-AUC**: **0.9496** | **Test Accuracy**: **89.23%** | **Balanced Acc**: **89.45%**
+  - **Sensitivity**: **88.00%** | **Specificity**: **90.91%** | **F1 Score**: **0.9041**
+  - **Validation ROC-AUC**: **0.9269** | **Val Accuracy**: **85.00%**
+
+#### 🧪 Slice Aggregation & ResNet-18 CNN Baseline Ablations (`age_independent`, v2/v3 Split)
+| Backbone | Pooling | Val ROC-AUC | Test ROC-AUC (`test_data_mri1`) | Test Acc | Test Bal. Acc | Test Sens | Test Spec | Test F1 |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **DINOv2-Base** | **Attention (`v3`)** | **0.9269** | **0.9496** | **89.23%** | **89.45%** | 88.00% | **90.91%** | **0.9041** |
+| DINOv2-Base | Position-Aware Attn (`v2`) | 0.9208 | 0.9336 | 84.62% | 83.27% | **92.00%** | 74.55% | 0.8734 |
+| DINOv2-Base | Mean | 0.9105 | 0.9350 | 70.00% | 74.00% | 48.00% | 100.00% | 0.6486 |
+| DINOv2-Base | Max | 0.8350 | 0.8776 | 83.08% | 83.39% | 81.33% | 85.45% | 0.8472 |
+| ResNet-18 | Position-Aware Attn | 0.8768 | 0.9258 | 81.54% | 82.30% | 77.33% | 87.27% | 0.8286 |
+| ResNet-18 | Attention | 0.8621 | 0.9198 | 83.08% | 83.64% | 80.00% | 87.27% | 0.8451 |
+| ResNet-18 | Mean | 0.8810 | 0.9307 | 76.15% | 78.36% | 64.00% | 92.73% | 0.7559 |
+| ResNet-18 | Max | 0.8325 | 0.8890 | 79.23% | 81.03% | 69.33% | 92.73% | 0.7939 |
+
 #### 🌟 v2 Models (>750 Training Samples, Evaluated on `test_data_mri1` 130 Patients)
 - **Age-Aware v2** (`checkpoints/best_module1_age_aware_v2.pt`):
   - **Test ROC-AUC**: **0.9045** | **Test Accuracy**: **82.31%** | **Balanced Acc**: **82.97%**
@@ -97,15 +115,12 @@ python -m src.verify_dataset
 # Preprocess DICOMs & Cache DINOv2 Features
 python -m src.preprocess
 
-# Train Age-Aware Model (v2 split: >750 train, rest val, test_data_mri1 test)
-python -m src.train --ablation age_aware --version v2
+# Train Best v3 Model (DINOv2 + Attention Pooling, Age-Independent)
+python -m src.train --ablation age_independent --version v3 --backbone dinov2 --pooling attention
 
-# Train Age-Independent Model (v2 split)
-python -m src.train --ablation age_independent --version v2
-
-# Evaluate Trained Models on Test Cohort
-python -m src.evaluate --ablation age_aware --version v2
-python -m src.evaluate --ablation age_independent --version v2
+# Evaluate Best v3 Model & Generate Full Ablation Comparison Table
+python -m src.evaluate --ablation age_independent --version v3
+python -m src.ablation_report
 ```
 
 ---

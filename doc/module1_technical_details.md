@@ -101,7 +101,20 @@ To maximize learning representation while evaluating generalization on new data,
 
 All models (v1 baselines and new v2 models) are preserved and available in [CODE/checkpoints/](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/checkpoints):
 
-#### 🌟 v2 Models (Trained on 756 Patients, Evaluated on 	est_data_mri1 130 Patients)
+#### 🥇 v3 Promoted Champion & Ablation Benchmark (Trained on 756 Patients, Evaluated on `test_data_mri1` 130 Patients)
+
+| Model / Experiment | Backbone | Pooling | Val ROC-AUC | Val Acc | Test ROC-AUC | Test Acc | Test Bal. Acc | Test Sens | Test Spec | Test F1 |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Age-Independent v3 (PROMOTED)**<br>[`best_module1_age_independent_v3.pt`](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/checkpoints/best_module1_age_independent_v3.pt) | **DINOv2** | **Attention** | **0.9269** | **85.00%** | **0.9496** | **89.23%** | **89.45%** | 88.00% | **90.91%** | **0.9041** |
+| Age-Independent v2 | DINOv2 | Position-Aware Attn | 0.9208 | 84.00% | 0.9336 | 84.62% | 83.27% | **92.00%** | 74.55% | 0.8734 |
+| Age-Independent (Mean) | DINOv2 | Mean | 0.9105 | 62.00% | 0.9350 | 70.00% | 74.00% | 48.00% | 100.00% | 0.6486 |
+| Age-Independent (Max) | DINOv2 | Max | 0.8350 | 73.00% | 0.8776 | 83.08% | 83.39% | 81.33% | 85.45% | 0.8472 |
+| ResNet-18 Baseline (Pos-Attn) | ResNet-18 | Position-Aware Attn | 0.8768 | 81.00% | 0.9258 | 81.54% | 82.30% | 77.33% | 87.27% | 0.8286 |
+| ResNet-18 Baseline (Attn) | ResNet-18 | Attention | 0.8621 | 73.00% | 0.9198 | 83.08% | 83.64% | 80.00% | 87.27% | 0.8451 |
+| ResNet-18 Baseline (Mean) | ResNet-18 | Mean | 0.8810 | 73.00% | 0.9307 | 76.15% | 78.36% | 64.00% | 92.73% | 0.7559 |
+| ResNet-18 Baseline (Max) | ResNet-18 | Max | 0.8325 | 67.00% | 0.8890 | 79.23% | 81.03% | 69.33% | 92.73% | 0.7939 |
+
+#### 🌟 v2 Models (Trained on 756 Patients, Evaluated on `test_data_mri1` 130 Patients)
 
 | Model / Checkpoint | Target Split | ROC-AUC | Accuracy | Balanced Acc | Sensitivity | Specificity | F1 Score |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |

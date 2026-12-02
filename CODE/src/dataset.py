@@ -54,13 +54,13 @@ class PatientEmbeddingDataset(Dataset):
         return sample
 
 
-def create_patient_splits(excel_path, is_age_aware=True, seed=Config.SEED, version="v2", train_count=Config.TRAIN_COUNT_V2, test_excel_path=None):
+def create_patient_splits(excel_path, is_age_aware=True, seed=Config.SEED, version="v3", train_count=Config.TRAIN_COUNT_V2, test_excel_path=None):
     """
     Creates patient-level train, validation, and test splits.
     Guarantees no slice or patient leakage across split partitions.
     
     version="v1": Legacy 70/15/15 split on BrainGen cohort.
-    version="v2": Enhanced split:
+    version="v2" / "v3": Enhanced split:
       - Train: train_count (> 750, default 756) from BrainGen cohort.
       - Val: The remaining cases from BrainGen cohort (856 - train_count = 100).
       - Test: The new unseen cohort from test_groundtruth.xlsx / test_data_mri1 (130 cases).
@@ -73,7 +73,7 @@ def create_patient_splits(excel_path, is_age_aware=True, seed=Config.SEED, versi
     if 'Classification' in df.columns:
         df['Classification'] = df['Classification'].astype(str).str.upper().str.strip()
     
-    if version == "v2":
+    if version in ("v2", "v3"):
         test_file = test_excel_path or Config.TEST_GROUNDTRUTH_EXCEL
         test_df = pd.read_excel(test_file)
         test_df = test_df.rename(columns={

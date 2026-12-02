@@ -7,10 +7,6 @@ test_data_mri1/
 *.tar.gz
 *.7z
 
-# Outputs
-outputs/
-CODE/outputs/
-
 # Python artifacts
 __pycache__/
 *.py[cod]

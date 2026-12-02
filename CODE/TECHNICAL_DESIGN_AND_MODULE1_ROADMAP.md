@@ -348,3 +348,13 @@ The model is evaluated using the following comprehensive metrics suite:
 - Preserved existing v1 models (est_module1_age_aware.pt and est_module1_age_independent.pt) and serialized new models with _v2 suffix:
   - checkpoints/best_module1_age_aware_v2.pt: Test ROC-AUC **0.9045**, Test Accuracy **82.31%**, Sensitivity **78.67%**, Specificity **87.27%**.
   - checkpoints/best_module1_age_independent_v2.pt: Test ROC-AUC **0.9336**, Test Accuracy **84.62%**, Sensitivity **92.00%**, Specificity **74.55%**.
+
+### Phase 9: Slice Aggregation Ablations, CNN Baseline (ResNet-18) & v3 Promotion (Completed ✅)
+- Added masked `MaxPooling` in `src/models.py` and multi-backbone feature caching (`dinov2`, `resnet18`, `efficientnetv2`) in `src/config.py`, `src/preprocess.py`, `src/train.py`, `src/evaluate.py`, and `src/inference.py`.
+- Evaluated slice aggregation ablations (`attention`, `position_attention`, `max`, `mean`) and a frozen **ResNet-18 (512-D)** CNN baseline on the best configuration (`age_independent`, 756/100/130 split) via `src/ablation_report.py` (`outputs/ablation_comparison_v2.csv`):
+  - **DINOv2 + Attention Pooling (`v3`)**: Val ROC-AUC **0.9269**, Test ROC-AUC **0.9496**, Test Acc **89.23%**, Balanced Acc **89.45%**, Sens **88.00%**, Spec **90.91%**, F1 **0.9041**.
+  - **DINOv2 + Position-Aware Attention (`v2`)**: Val ROC-AUC **0.9208**, Test ROC-AUC **0.9336**, Test Acc **84.62%**, Balanced Acc **83.27%**, F1 **0.8734**.
+  - **DINOv2 + Mean Pooling**: Val ROC-AUC **0.9105**, Test ROC-AUC **0.9350**, Test Acc **70.00%**, Balanced Acc **74.00%**, F1 **0.6486**.
+  - **DINOv2 + Max Pooling**: Val ROC-AUC **0.8350**, Test ROC-AUC **0.8776**, Test Acc **83.08%**, Balanced Acc **83.39%**, F1 **0.8472**.
+  - **ResNet-18 CNN Baselines**: Best Val ROC-AUC **0.8810** (`mean`) / **0.8768** (`position_attention`), Best Test ROC-AUC **0.9307** (`mean`) / **0.9258** (`position_attention`), Best Test Acc **83.08%** (`attention`), confirming DINOv2 outperforms ResNet-18 across every metric.
+- Promoted **DINOv2 + Attention Pooling (Age-Independent)** to `checkpoints/best_module1_age_independent_v3.pt` and updated all default inference, evaluation, and slice-attention consumers to `v3`.

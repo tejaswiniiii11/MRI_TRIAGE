@@ -63,6 +63,34 @@ class Config:
     DINOV2_MODEL_NAME = "dinov2_vitb14"
     EMBEDDING_DIM = 768
     MIN_BRAIN_COVERAGE_RATIO = 0.05  # Filter slices with < 5% brain pixels
+
+    # Supported Frozen Backbone Configurations
+    BACKBONES = {
+        "dinov2": {
+            "timm_name": "vit_base_patch14_dinov2.lvd142m",
+            "embedding_dim": 768,
+            "embeddings_dir": EMBEDDINGS_DIR,
+            "create_kwargs": {"dynamic_img_size": True},
+        },
+        "resnet18": {
+            "timm_name": "resnet18",
+            "embedding_dim": 512,
+            "embeddings_dir": os.path.join(PROCESSED_DIR, "embeddings_resnet18"),
+            "create_kwargs": {},
+        },
+        "efficientnetv2": {
+            "timm_name": "tf_efficientnetv2_s.in21k_ft_in1k",
+            "embedding_dim": 1280,
+            "embeddings_dir": os.path.join(PROCESSED_DIR, "embeddings_efficientnetv2"),
+            "create_kwargs": {},
+        },
+    }
+
+    @classmethod
+    def get_backbone_config(cls, backbone="dinov2"):
+        if backbone not in cls.BACKBONES:
+            raise ValueError(f"Unknown backbone '{backbone}'. Supported: {list(cls.BACKBONES.keys())}")
+        return cls.BACKBONES[backbone]
     
     # Training & Split Specs
     TRAIN_RATIO = 0.70

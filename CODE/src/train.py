@@ -69,18 +69,20 @@ def evaluate_epoch(model, dataloader, criterion, device):
 
 def main():
     parser = argparse.ArgumentParser(description="Train Module 1 Classifier")
-    parser.add_argument("--ablation", type=str, choices=["age_aware", "age_independent"], default="age_aware",
+    parser.add_argument("--ablation", type=str, choices=["age_aware", "age_independent"], default="age_independent",
                         help="Select Ablation 1 (age_aware) or Ablation 2 (age_independent)")
-    parser.add_argument("--pooling", type=str, choices=["position_attention", "attention", "mean"], default="position_attention")
+    parser.add_argument("--pooling", type=str, choices=["position_attention", "attention", "max", "mean"], default="attention")
+    parser.add_argument("--backbone", type=str, choices=list(Config.BACKBONES.keys()), default="dinov2",
+                        help="Frozen vision backbone whose cached embeddings are used")
     parser.add_argument("--epochs", type=int, default=Config.EPOCHS)
     parser.add_argument("--batch_size", type=int, default=Config.BATCH_SIZE)
     parser.add_argument("--lr", type=float, default=Config.LEARNING_RATE)
-    parser.add_argument("--version", type=str, choices=["v1", "v2"], default="v2",
-                        help="Dataset split version (v1: 70/15/15; v2: >750 train, rest val, test_data_mri1 test)")
+    parser.add_argument("--version", type=str, choices=["v1", "v2", "v3"], default="v3",
+                        help="Model/split version (v1: 70/15/15; v2/v3: >750 train, rest val, test_data_mri1 test)")
     parser.add_argument("--train_count", type=int, default=Config.TRAIN_COUNT_V2,
                         help="Number of training samples from BrainGen (default 756 > 750)")
     parser.add_argument("--save_suffix", type=str, default=None,
-                        help="Custom suffix for saved checkpoint (default '_v2' for v2 split)")
+                        help="Custom suffix for saved checkpoint (auto-derived if omitted)")
     args = parser.parse_args()
 
     set_seed(Config.SEED)
@@ -88,12 +90,24 @@ def main():
     
     is_age_aware = (args.ablation == "age_aware")
     excel_path = Config.BRIDGE_EXCEL if is_age_aware else Config.BRIDGE_MODIFIED_EXCEL
+    backbone_cfg = Config.get_backbone_config(args.backbone)
+    embeddings_dir = backbone_cfg["embeddings_dir"]
+    embedding_dim = backbone_cfg["embedding_dim"]
     
-    suffix = args.save_suffix if args.save_suffix is not None else ("_v2" if args.version == "v2" else "")
+    if args.save_suffix is not None:
+        suffix = args.save_suffix
+    else:
+        base_suffix = f"_{args.version}" if args.version in ("v2", "v3") else ""
+        default_pooling = "attention" if args.version == "v3" else "position_attention"
+        if args.backbone != "dinov2" or args.pooling != default_pooling:
+            suffix = f"{base_suffix}_{args.backbone}_{args.pooling}"
+        else:
+            suffix = base_suffix
     ckpt_name = f"best_module1_{args.ablation}{suffix}.pt"
     best_ckpt_path = os.path.join(Config.CHECKPOINTS_DIR, ckpt_name)
 
-    logger.info(f"Starting Training for Module 1 | Ablation: {args.ablation.upper()} | Version: {args.version.upper()} | Pooling: {args.pooling.upper()}")
+    logger.info(f"Starting Training for Module 1 | Backbone: {args.backbone.upper()} ({embedding_dim}-D) | Ablation: {args.ablation.upper()} | Version: {args.version.upper()} | Pooling: {args.pooling.upper()}")
+    logger.info(f"Embeddings Dir:    {embeddings_dir}")
     logger.info(f"Target Checkpoint: {best_ckpt_path}")
     
     # Create patient splits
@@ -106,9 +120,9 @@ def main():
     )
     
     # Create datasets and dataloaders
-    train_dataset = PatientEmbeddingDataset(train_df, is_age_aware=is_age_aware)
-    val_dataset = PatientEmbeddingDataset(val_df, is_age_aware=is_age_aware)
-    test_dataset = PatientEmbeddingDataset(test_df, is_age_aware=is_age_aware)
+    train_dataset = PatientEmbeddingDataset(train_df, embeddings_dir=embeddings_dir, is_age_aware=is_age_aware)
+    val_dataset = PatientEmbeddingDataset(val_df, embeddings_dir=embeddings_dir, is_age_aware=is_age_aware)
+    test_dataset = PatientEmbeddingDataset(test_df, embeddings_dir=embeddings_dir, is_age_aware=is_age_aware)
     
     train_loader = DataLoader(train_dataset, batch_size=args.batch_size, shuffle=True, collate_fn=pad_collate_fn)
     val_loader = DataLoader(val_dataset, batch_size=args.batch_size, shuffle=False, collate_fn=pad_collate_fn)
@@ -123,7 +137,7 @@ def main():
     else:
         criterion = nn.BCEWithLogitsLoss()
 
-    model = Module1Classifier(is_age_aware=is_age_aware, pooling_type=args.pooling).to(Config.DEVICE)
+    model = Module1Classifier(is_age_aware=is_age_aware, pooling_type=args.pooling, emb_dim=embedding_dim).to(Config.DEVICE)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=Config.WEIGHT_DECAY)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
     
@@ -150,10 +164,11 @@ def main():
                 'optimizer_state_dict': optimizer.state_dict(),
                 'val_metrics': val_metrics,
                 'ablation': args.ablation,
+                'backbone': args.backbone,
                 'version': args.version,
                 'pooling': args.pooling,
                 'is_age_aware': is_age_aware,
-                'embedding_dim': Config.EMBEDDING_DIM,
+                'embedding_dim': embedding_dim,
                 'train_count': len(train_df),
                 'val_count': len(val_df),
                 'test_count': len(test_df),

@@ -15,8 +15,7 @@ ENV/
 .DS_Store
 Thumbs.db
 
-# Project outputs
-outputs/
+# Project logs & temporary dumps
 *.log
 *.tmp
 pdf_dump.txt

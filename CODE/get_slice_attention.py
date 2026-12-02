@@ -19,11 +19,11 @@ from src.config import Config
 from src.inference import Module1InferenceEngine
 
 def main():
-    parser = argparse.ArgumentParser(description="Inspect Position-Aware Attention Percentage for Each Slice")
+    parser = argparse.ArgumentParser(description="Inspect Slice Attention Percentage for Each Slice")
     parser.add_argument("--patient_id", type=str, required=True, help="Patient ID (e.g. 995030-000001)")
-    parser.add_argument("--age", type=float, default=None, help="Patient age (optional; if omitted, looked up from bridge.xlsx)")
+    parser.add_argument("--age", type=float, default=None, help="Patient age (optional; used only by age-aware checkpoints)")
     parser.add_argument("--top_k", type=int, default=5, help="Number of top slices to highlight (default: 5)")
-    parser.add_argument("--checkpoint", type=str, default="checkpoints/best_module1_age_aware_v2.pt")
+    parser.add_argument("--checkpoint", type=str, default="checkpoints/best_module1_age_independent_v3.pt")
     args = parser.parse_args()
 
     ckpt_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), args.checkpoint)
@@ -32,10 +32,10 @@ def main():
 
     engine = Module1InferenceEngine(ckpt_path)
 
-    # Look up age and ground truth if available in bridge.xlsx
+    # Look up age and ground truth if available in corresponding spreadsheet
     age = args.age
     ground_truth = "Unknown"
-    bridge_path = Config.BRIDGE_EXCEL
+    bridge_path = Config.BRIDGE_EXCEL if engine.is_age_aware else Config.BRIDGE_MODIFIED_EXCEL
     if os.path.exists(bridge_path):
         df = pd.read_excel(bridge_path)
         row = df[df['ANON_PatientID'] == args.patient_id]
@@ -47,15 +47,16 @@ def main():
     if age is None and engine.is_age_aware:
         age = 50.0  # default fallback if age-aware model is used
 
-    result = engine.get_patient_slice_attention(args.patient_id, age=age)
+    result = engine.get_patient_slice_attention(args.patient_id, age=age if engine.is_age_aware else None)
 
     print("\n" + "=" * 65)
     print(f"PATIENT SLICE ATTENTION REPORT: {args.patient_id}")
     print("=" * 65)
+    print(f"Checkpoint:               {os.path.basename(ckpt_path)} ({engine.backbone} / {engine.pooling_type})")
     print(f"Ground Truth Label:       {ground_truth}")
     print(f"Model Prediction:         {result['prediction']}")
     print(f"Abnormality Probability:  {result['abnormality_probability']:.2%}")
-    if age is not None:
+    if engine.is_age_aware and age is not None:
         print(f"Patient Age Used:         {age:.1f} years")
     print(f"Total Evaluated Slices:   {result['total_slices']}")
     print("-" * 65)
