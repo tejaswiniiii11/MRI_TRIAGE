@@ -1,0 +1,132 @@
+<section class="clinical-card roc-card">
+  <div class="card-header">
+    <div class="card-title-group">
+      <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M3 3v18h18" />
+        <path d="M4 20C6 11 10 6 20 4" stroke-linecap="round" />
+      </svg>
+      <h2 class="card-title">ROC Curve (External Test Cohort)</h2>
+    </div>
+    @if (svgData(); as d) {
+      <span class="auc-pill tabular-nums">AUC = {{ d.auc.toFixed(4) }}</span>
+    }
+  </div>
+
+  @if (svgData(); as d) {
+    <svg
+      class="roc-svg"
+      [attr.viewBox]="'0 0 ' + svgWidth + ' ' + svgHeight"
+      preserveAspectRatio="xMidYMid meet"
+      role="img"
+      aria-label="Receiver Operating Characteristic Curve"
+    >
+      <defs>
+        <linearGradient id="rocAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#0d9488" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#0d9488" stop-opacity="0.02" />
+        </linearGradient>
+      </defs>
+
+      <!-- Grid -->
+      @for (t of ticks; track t) {
+        <line
+          [attr.x1]="padLeft"
+          [attr.y1]="yPos(t)"
+          [attr.x2]="padLeft + plotW"
+          [attr.y2]="yPos(t)"
+          stroke="#e2e8f0"
+          stroke-width="1"
+          [attr.stroke-dasharray]="t === 0 ? '' : '3 3'"
+        />
+        <line
+          [attr.x1]="xPos(t)"
+          [attr.y1]="padTop"
+          [attr.x2]="xPos(t)"
+          [attr.y2]="padTop + plotH"
+          stroke="#e2e8f0"
+          stroke-width="1"
+          [attr.stroke-dasharray]="t === 0 ? '' : '3 3'"
+        />
+        <text [attr.x]="padLeft - 8" [attr.y]="yPos(t) + 4" text-anchor="end" class="axis-tick tabular-nums">
+          {{ t.toFixed(1) }}
+        </text>
+        <text [attr.x]="xPos(t)" [attr.y]="padTop + plotH + 16" text-anchor="middle" class="axis-tick tabular-nums">
+          {{ t.toFixed(1) }}
+        </text>
+      }
+
+      <!-- Diagonal chance line -->
+      <line
+        [attr.x1]="d.diagStartX"
+        [attr.y1]="d.diagStartY"
+        [attr.x2]="d.diagEndX"
+        [attr.y2]="d.diagEndY"
+        stroke="#94a3b8"
+        stroke-width="1.4"
+        stroke-dasharray="5 4"
+      />
+
+      <!-- AUC Fill + ROC Curve -->
+      <path [attr.d]="d.areaPath" fill="url(#rocAreaGrad)" />
+      <path
+        [attr.d]="d.linePath"
+        fill="none"
+        stroke="#0f766e"
+        stroke-width="2.6"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      />
+
+      <!-- Operating point projections -->
+      <line
+        [attr.x1]="d.opX"
+        [attr.y1]="d.opY"
+        [attr.x2]="d.opX"
+        [attr.y2]="padTop + plotH"
+        stroke="#e11d48"
+        stroke-width="1.2"
+        stroke-dasharray="3 3"
+        opacity="0.7"
+      />
+      <line
+        [attr.x1]="padLeft"
+        [attr.y1]="d.opY"
+        [attr.x2]="d.opX"
+        [attr.y2]="d.opY"
+        stroke="#e11d48"
+        stroke-width="1.2"
+        stroke-dasharray="3 3"
+        opacity="0.7"
+      />
+
+      <!-- Operating point marker -->
+      <circle [attr.cx]="d.opX" [attr.cy]="d.opY" r="9" fill="#e11d48" opacity="0.16" />
+      <circle [attr.cx]="d.opX" [attr.cy]="d.opY" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="2" />
+
+      <!-- Axis Titles -->
+      <text [attr.x]="padLeft + plotW / 2" [attr.y]="svgHeight - 6" text-anchor="middle" class="axis-title">
+        False Positive Rate (1 − Specificity)
+      </text>
+      <text
+        [attr.x]="14"
+        [attr.y]="padTop + plotH / 2"
+        text-anchor="middle"
+        [attr.transform]="'rotate(-90 14 ' + (padTop + plotH / 2) + ')'"
+        class="axis-title"
+      >
+        True Positive Rate (Sensitivity)
+      </text>
+    </svg>
+
+    <div class="roc-footer tabular-nums">
+      <span class="op-dot"></span>
+      <span>
+        Operating Point (Threshold {{ d.op.threshold.toFixed(2) }}):
+        <strong>TPR {{ (d.op.tpr * 100).toFixed(1) }}%</strong> ·
+        <strong>FPR {{ (d.op.fpr * 100).toFixed(1) }}%</strong>
+      </span>
+    </div>
+  } @else {
+    <div class="empty-box">Loading ROC curve…</div>
+  }
+</section>

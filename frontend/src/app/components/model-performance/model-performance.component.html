@@ -1,0 +1,173 @@
+@if (performance(); as perf) {
+  <!-- Top Banner with Threshold Control -->
+  <section class="clinical-card perf-header-card">
+    <div class="perf-title-block">
+      <div class="eyebrow-row">
+        <span class="cohort-pill">{{ perf.cohort_name }}</span>
+        <span class="form-pill" [class.aware]="perf.formulation === 'Age-Aware'">
+          {{ perf.formulation }}
+        </span>
+        @if (loading()) {
+          <span class="loading-pill">Refreshing…</span>
+        }
+      </div>
+      <h2 class="perf-heading">{{ perf.model_name }}</h2>
+    </div>
+
+    <div class="threshold-box tabular-nums">
+      <div class="tb-top">
+        <span class="tb-label">Operating Threshold</span>
+        <strong class="tb-val">{{ threshold().toFixed(2) }}</strong>
+        @if (threshold() !== 0.5) {
+          <button type="button" class="reset-btn" (click)="resetThreshold()">Reset 0.50</button>
+        }
+      </div>
+      <input
+        type="range"
+        min="0.10"
+        max="0.90"
+        step="0.01"
+        aria-label="Operating Classification Threshold"
+        [value]="threshold()"
+        (input)="onThresholdInput($event)"
+      />
+      <span class="tb-hint">Adjust threshold to inspect sensitivity / specificity trade-offs</span>
+    </div>
+  </section>
+
+  <!-- 6 Primary Evaluation KPI Cards -->
+  <div class="kpi-grid tabular-nums">
+    <div class="clinical-card kpi-card highlight">
+      <span class="kpi-label">ROC-AUC</span>
+      <span class="kpi-value">{{ perf.metrics.roc_auc.toFixed(4) }}</span>
+      <span class="kpi-note">Threshold-independent</span>
+    </div>
+    <div class="clinical-card kpi-card">
+      <span class="kpi-label">Accuracy</span>
+      <span class="kpi-value">{{ perf.metrics.accuracy.toFixed(2) }}%</span>
+      <span class="kpi-note">{{ perf.confusion_matrix.tp + perf.confusion_matrix.tn }} / {{ perf.cohort_size }} correct</span>
+    </div>
+    <div class="clinical-card kpi-card">
+      <span class="kpi-label">Balanced Accuracy</span>
+      <span class="kpi-value">{{ perf.metrics.balanced_accuracy.toFixed(2) }}%</span>
+      <span class="kpi-note">Mean of Sens. &amp; Spec.</span>
+    </div>
+    <div class="clinical-card kpi-card">
+      <span class="kpi-label">Sensitivity (Recall)</span>
+      <span class="kpi-value">{{ perf.metrics.sensitivity.toFixed(2) }}%</span>
+      <span class="kpi-note">Abnormal detection rate</span>
+    </div>
+    <div class="clinical-card kpi-card">
+      <span class="kpi-label">Specificity</span>
+      <span class="kpi-value">{{ perf.metrics.specificity.toFixed(2) }}%</span>
+      <span class="kpi-note">Normal retention rate</span>
+    </div>
+    <div class="clinical-card kpi-card">
+      <span class="kpi-label">F1-Score</span>
+      <span class="kpi-value">{{ perf.metrics.f1_score.toFixed(4) }}</span>
+      <span class="kpi-note">Precision {{ perf.metrics.precision.toFixed(2) }}%</span>
+    </div>
+  </div>
+
+  <!-- ROC Curve + Confusion Matrix -->
+  <div class="charts-grid">
+    <app-roc-curve [roc]="perf.roc_curve" />
+    <app-confusion-matrix [cm]="perf.confusion_matrix" [threshold]="perf.threshold" />
+  </div>
+
+  <!-- Primary Model Formulation Highlights -->
+  <section class="highlights-section">
+    <h3 class="section-heading">Primary Module 1 Formulations (Default Threshold 0.50)</h3>
+    <div class="highlights-grid">
+      @for (card of keyFormulations(); track card.title) {
+        @if (card.model; as m) {
+          <button
+            type="button"
+            class="clinical-card highlight-card tabular-nums"
+            [class.active]="m.id === selectedModelId()"
+            (click)="selectModel(m.id)"
+          >
+            <div class="hc-top">
+              <span class="hc-badge">{{ card.badge }}</span>
+              @if (m.id === selectedModelId()) {
+                <span class="hc-active">Active</span>
+              }
+            </div>
+            <div class="hc-title">{{ card.title }}</div>
+            <div class="hc-sub">{{ card.subtitle }}</div>
+            <div class="hc-metrics">
+              <div><span>ROC-AUC</span><strong>{{ m.metrics_at_default.roc_auc.toFixed(4) }}</strong></div>
+              <div><span>Accuracy</span><strong>{{ m.metrics_at_default.accuracy.toFixed(2) }}%</strong></div>
+              <div><span>Bal. Acc</span><strong>{{ m.metrics_at_default.balanced_accuracy.toFixed(2) }}%</strong></div>
+              <div><span>Sensitivity</span><strong>{{ m.metrics_at_default.sensitivity.toFixed(2) }}%</strong></div>
+              <div><span>Specificity</span><strong>{{ m.metrics_at_default.specificity.toFixed(2) }}%</strong></div>
+              <div><span>F1-Score</span><strong>{{ m.metrics_at_default.f1_score.toFixed(4) }}</strong></div>
+            </div>
+          </button>
+        }
+      }
+    </div>
+  </section>
+
+  <!-- Full 9-Model Benchmark Table -->
+  <section class="clinical-card table-card">
+    <div class="card-header">
+      <div class="card-title-group">
+        <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M3 6h18M3 12h18M3 18h18" stroke-linecap="round" />
+        </svg>
+        <h2 class="card-title">All Benchmarked Checkpoints (External Test Cohort, n = 130)</h2>
+      </div>
+      <span class="table-hint">Click any row to inspect &amp; run inference with that model</span>
+    </div>
+
+    <div class="table-scroll">
+      <table class="benchmark-table tabular-nums">
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>Backbone</th>
+            <th>Pooling</th>
+            <th>Formulation</th>
+            <th>ROC-AUC</th>
+            <th>Accuracy</th>
+            <th>Bal. Acc</th>
+            <th>Sensitivity</th>
+            <th>Specificity</th>
+            <th>F1-Score</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (m of models(); track m.id) {
+            <tr
+              [class.active-row]="m.id === selectedModelId()"
+              (click)="selectModel(m.id)"
+            >
+              <td class="model-name-cell">
+                <span class="m-name">{{ m.short_name }}</span>
+                @if (m.is_default) {
+                  <span class="default-tag">Best</span>
+                }
+              </td>
+              <td>{{ m.details.backbone === 'dinov2' ? 'DINOv2-Base' : 'ResNet-18' }}</td>
+              <td>{{ m.details.pooling_display }}</td>
+              <td>
+                <span class="tbl-form" [class.aware]="m.details.is_age_aware">
+                  {{ m.details.formulation }}
+                </span>
+              </td>
+              <td class="strong">{{ m.metrics_at_default.roc_auc.toFixed(4) }}</td>
+              <td>{{ m.metrics_at_default.accuracy.toFixed(2) }}%</td>
+              <td>{{ m.metrics_at_default.balanced_accuracy.toFixed(2) }}%</td>
+              <td>{{ m.metrics_at_default.sensitivity.toFixed(2) }}%</td>
+              <td>{{ m.metrics_at_default.specificity.toFixed(2) }}%</td>
+              <td>{{ m.metrics_at_default.f1_score.toFixed(4) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+} @else {
+  <div class="clinical-card loading-box">Loading model performance metrics…</div>
+}

@@ -1,0 +1,425 @@
+@if (inference(); as res) {
+  <!-- ROW 1: Patient Info | MRI Viewer | AI Triage Result -->
+  <div class="top-grid">
+    <!-- 1. Patient / Study Information -->
+    <section class="clinical-card info-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M19 8v6M22 11h-6" />
+          </svg>
+          <h2 class="card-title">Patient / Study Information</h2>
+        </div>
+        <span class="cohort-badge">{{ res.cohort.toUpperCase() }}</span>
+      </div>
+
+      <dl class="info-list tabular-nums">
+        <div class="info-row">
+          <dt>Patient ID</dt>
+          <dd class="strong">{{ res.patient_id }}</dd>
+        </div>
+
+        <div class="info-row">
+          <dt>StudyInstanceUID</dt>
+          <dd class="uid-cell">
+            <span class="uid-text" [title]="res.study_instance_uid">
+              {{ truncateUid(res.study_instance_uid) }}
+            </span>
+            <button
+              type="button"
+              class="copy-btn"
+              [title]="copiedUid() ? 'Copied!' : 'Copy full StudyInstanceUID'"
+              (click)="copyUid(res.study_instance_uid)"
+            >
+              {{ copiedUid() ? '✓' : 'Copy' }}
+            </button>
+          </dd>
+        </div>
+
+        @if (res.is_age_aware) {
+          <div class="info-row age-row">
+            <dt>
+              Patient Age
+              <span class="age-hint">Age-Aware input</span>
+            </dt>
+            <dd class="age-control-cell">
+              <div class="age-stepper">
+                <button type="button" aria-label="Decrease age" (click)="stepAge(-1)">−</button>
+                <input
+                  type="number"
+                  min="1"
+                  max="120"
+                  step="1"
+                  aria-label="Patient Age in Years"
+                  [value]="displayedAge()"
+                  (change)="onAgeInput($event)"
+                />
+                <span class="age-unit">yrs</span>
+                <button type="button" aria-label="Increase age" (click)="stepAge(1)">+</button>
+              </div>
+              @if (isAgeModified()) {
+                <button type="button" class="mini-reset" (click)="resetAge()">
+                  Reset ({{ res.clinical_age }}y)
+                </button>
+              }
+            </dd>
+          </div>
+        }
+
+        <div class="info-row">
+          <dt>MRI Sequence</dt>
+          <dd>{{ res.mri_sequence }}</dd>
+        </div>
+
+        <div class="info-row">
+          <dt>Original Slices</dt>
+          <dd>{{ res.original_slice_count }}</dd>
+        </div>
+
+        <div class="info-row">
+          <dt>Retained Slices</dt>
+          <dd>
+            {{ res.retained_slice_count }}
+            @if (res.original_slice_count > res.retained_slice_count) {
+              <span class="filtered-note">
+                ({{ res.original_slice_count - res.retained_slice_count }} filtered)
+              </span>
+            }
+          </dd>
+        </div>
+
+        <div class="info-row">
+          <dt>Model Formulation</dt>
+          <dd>
+            <span class="formulation-pill" [class.aware]="res.is_age_aware">
+              {{ res.model_details.formulation }}
+            </span>
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <!-- 2. DICOM / MRI Slice Viewer + Current Slice Info -->
+    <app-mri-viewer
+      [patientId]="res.patient_id"
+      [totalSlices]="res.retained_slice_count"
+      [currentSliceIndex]="currentSliceIndex()"
+      [viewMode]="sliceViewMode()"
+      [sliceInfo]="currentSliceInfo()"
+      [supportsAttention]="res.supports_attention"
+      [mriSequence]="res.mri_sequence"
+      (sliceChanged)="sliceChanged.emit($event)"
+      (viewModeChanged)="viewModeChanged.emit($event)"
+    />
+
+    <!-- 3. Main Prediction Result + Patient Metrics + Triage Recommendation -->
+    <section class="clinical-card result-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <h2 class="card-title">AI Triage Result</h2>
+        </div>
+        @if (loading()) {
+          <span class="updating-pill">Updating…</span>
+        }
+      </div>
+
+      <!-- Prominent NORMAL / ABNORMAL Banner -->
+      <div
+        class="prediction-banner"
+        [class.abnormal]="res.prediction === 'ABNORMAL'"
+        [class.normal]="res.prediction === 'NORMAL'"
+      >
+        <div class="pred-left">
+          <span class="pred-icon" aria-hidden="true">
+            @if (res.prediction === 'ABNORMAL') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            } @else {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            }
+          </span>
+          <div>
+            <div class="pred-eyebrow">Patient Classification</div>
+            <div class="pred-label">{{ res.prediction }}</div>
+          </div>
+        </div>
+
+        <div class="pred-right tabular-nums">
+          <div class="prob-label">Abnormality Prob.</div>
+          <div class="prob-val">{{ (res.abnormality_probability * 100).toFixed(1) }}%</div>
+        </div>
+      </div>
+
+      <!-- Interactive Classification Threshold Tile -->
+      <div class="threshold-tile tabular-nums">
+        <div class="tile-label-row">
+          <div class="label-with-tip">
+            <span class="tile-label">Classification Threshold</span>
+            <span class="info-tip-anchor">
+              <button
+                type="button"
+                class="info-tip-btn"
+                aria-label="What does Classification Threshold mean?"
+              >
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                  <circle cx="8" cy="8" r="6.5" />
+                  <path d="M8 7.5v3.5M8 5.2h.01" stroke-linecap="round" />
+                </svg>
+              </button>
+              <span class="info-tip-popover" role="tooltip">
+                Probability cutoff for flagging a study as <strong>ABNORMAL</strong>. Lowering it
+                increases sensitivity (flags more cases for urgent review); raising it increases
+                specificity (fewer false alarms). Clinical default: 0.50.
+              </span>
+            </span>
+          </div>
+          <div class="thresh-readout-group">
+            @if (threshold() !== 0.5) {
+              <button type="button" class="mini-reset" (click)="resetThreshold()">Reset</button>
+            }
+            <span class="tile-val">{{ threshold().toFixed(2) }}</span>
+          </div>
+        </div>
+        <input
+          type="range"
+          class="thresh-slider"
+          aria-label="Classification Threshold"
+          min="0.10"
+          max="0.90"
+          step="0.01"
+          [value]="threshold()"
+          (input)="onThresholdInput($event)"
+        />
+      </div>
+
+      <!-- Triage Recommendation -->
+      <div
+        class="triage-box"
+        [class.urgent]="res.triage_recommendation.level === 'urgent'"
+        [class.routine]="res.triage_recommendation.level === 'routine'"
+      >
+        <div class="triage-top">
+          <span class="triage-eyebrow">Triage Recommendation</span>
+          <span class="triage-pill">{{ res.triage_recommendation.label }}</span>
+        </div>
+        <p class="triage-desc">{{ res.triage_recommendation.description }}</p>
+      </div>
+
+      <!-- Optional Ground Truth Reveal -->
+      <div class="gt-footer">
+        <button type="button" class="gt-toggle" (click)="toggleGroundTruth()">
+          {{ revealGroundTruth() ? 'Hide Ground Truth' : 'Reveal Ground Truth' }}
+        </button>
+
+        @if (revealGroundTruth()) {
+          <div class="gt-panel tabular-nums">
+            <div class="gt-row">
+              <span>Dataset Reference:</span>
+              <strong>{{ res.ground_truth.classification }}</strong>
+              <span class="conc-pill" [class.match]="res.is_concordant_with_ground_truth">
+                {{ res.is_concordant_with_ground_truth ? 'Concordant' : 'Discordant' }}
+              </span>
+            </div>
+            @if (res.ground_truth.diagnosis || res.ground_truth.significance) {
+              <div class="gt-sub">
+                @if (res.ground_truth.diagnosis) {
+                  <span>Diagnosis: {{ res.ground_truth.diagnosis }}</span>
+                }
+                @if (res.ground_truth.significance) {
+                  <span>Significance: {{ res.ground_truth.significance }}</span>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </section>
+  </div>
+
+  <!-- ROW 2: Slice Attention Profile | Top Contributing Slices -->
+  <div class="mid-grid">
+    <app-attention-chart
+      [slices]="res.slices"
+      [supportsAttention]="res.supports_attention"
+      [currentSliceIndex]="currentSliceIndex()"
+      (sliceSelected)="sliceChanged.emit($event)"
+    />
+
+    <section class="clinical-card top-slices-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 2L2 7l10 5 10-5-10-5z" />
+            <path d="M2 17l10 5 10-5" />
+            <path d="M2 12l10 5 10-5" />
+          </svg>
+          <h2 class="card-title">Top Contributing Slices</h2>
+        </div>
+        @if (res.supports_attention) {
+          <span class="chart-hint">Click card to jump viewer</span>
+        }
+      </div>
+
+      @if (res.supports_attention && res.top_contributing_slices.length > 0) {
+        <div class="thumb-grid">
+          @for (item of res.top_contributing_slices; track item.slice_index) {
+            <button
+              type="button"
+              class="thumb-card tabular-nums"
+              [class.active]="currentSliceIndex() === item.slice_index"
+              [class.rank-1]="item.top_rank === 1"
+              (click)="sliceChanged.emit(item.slice_index)"
+            >
+              <div class="thumb-img-wrap">
+                <img
+                  [src]="getThumbnailUrl(item.slice_index)"
+                  [alt]="'Top slice #' + item.slice_number"
+                  loading="lazy"
+                />
+                <span class="rank-badge" [class.rank1]="item.top_rank === 1">
+                  #{{ item.top_rank }}
+                </span>
+              </div>
+              <div class="thumb-meta">
+                <div class="thumb-slice">
+                  Slice {{ item.slice_number }}
+                  @if (item.top_rank === 1) {
+                    <span class="highest-tag">(Highest)</span>
+                  }
+                </div>
+                <div class="thumb-stat">Pos: {{ item.relative_position.toFixed(3) }}</div>
+                <div class="thumb-attn">
+                  Attn: {{ item.attention_weight?.toFixed(3) }}
+                  <span>({{ item.attention_percentage?.toFixed(1) }}%)</span>
+                </div>
+              </div>
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="no-top-state">
+          Top contributing slice thumbnails are available for Attention &amp; Position-Aware Attention
+          models.
+        </div>
+      }
+    </section>
+  </div>
+
+  <!-- ROW 3: Compact Model Performance Strip & Expandable Model Details -->
+  <div class="bottom-stack">
+    @if (activeModel(); as model) {
+      <section class="clinical-card perf-strip">
+        <div class="perf-strip-left">
+          <div class="strip-title-row">
+            <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M3 3v18h18" />
+              <path d="M7 16v-4M12 16V8M17 16v-7" />
+            </svg>
+            <h2 class="card-title">Model Performance</h2>
+          </div>
+          <p class="strip-sub">
+            {{ res.model_details.formulation }} · External Test Cohort (130 patients)
+          </p>
+        </div>
+
+        <div class="strip-metrics tabular-nums">
+          <div class="sm-item">
+            <span class="sm-label">ROC-AUC</span>
+            <span class="sm-val">{{ model.metrics_at_default.roc_auc.toFixed(4) }}</span>
+          </div>
+          <div class="sm-item">
+            <span class="sm-label">Accuracy</span>
+            <span class="sm-val">{{ model.metrics_at_default.accuracy.toFixed(2) }}%</span>
+          </div>
+          <div class="sm-item">
+            <span class="sm-label">Balanced Acc.</span>
+            <span class="sm-val">{{ model.metrics_at_default.balanced_accuracy.toFixed(2) }}%</span>
+          </div>
+          <div class="sm-item">
+            <span class="sm-label">Sensitivity</span>
+            <span class="sm-val">{{ model.metrics_at_default.sensitivity.toFixed(2) }}%</span>
+          </div>
+          <div class="sm-item">
+            <span class="sm-label">Specificity</span>
+            <span class="sm-val">{{ model.metrics_at_default.specificity.toFixed(2) }}%</span>
+          </div>
+          <div class="sm-item">
+            <span class="sm-label">F1-score</span>
+            <span class="sm-val">{{ model.metrics_at_default.f1_score.toFixed(4) }}</span>
+          </div>
+        </div>
+
+        <button type="button" class="perf-link-btn" (click)="openPerformanceTab.emit()">
+          ROC &amp; Confusion Matrix →
+        </button>
+      </section>
+    }
+
+    <!-- Expandable Model Details Section -->
+    <section class="clinical-card details-accordion">
+      <button
+        type="button"
+        class="accordion-trigger"
+        [attr.aria-expanded]="modelDetailsOpen()"
+        (click)="toggleModelDetails()"
+      >
+        <div class="card-title-group">
+          <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 16v-4M12 8h.01" />
+          </svg>
+          <span class="accordion-title">Model Details &amp; Architecture</span>
+          <span class="accordion-sub">{{ res.model_name }}</span>
+        </div>
+        <span class="accordion-chevron">{{ modelDetailsOpen() ? '▲ Hide' : '▼ Expand' }}</span>
+      </button>
+
+      @if (modelDetailsOpen()) {
+        <div class="accordion-body tabular-nums">
+          <div class="detail-grid">
+            <div class="detail-item">
+              <span class="d-label">Frozen Vision Backbone</span>
+              <span class="d-val">{{ res.model_details.backbone_display }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="d-label">Slice Embedding Dimension</span>
+              <span class="d-val">{{ res.model_details.embedding_dim }}-D per slice</span>
+            </div>
+            <div class="detail-item">
+              <span class="d-label">Slice Aggregation Pooling</span>
+              <span class="d-val">{{ res.model_details.pooling_display }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="d-label">Classifier Formulation</span>
+              <span class="d-val">{{ res.model_details.formulation }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="d-label">Checkpoint Bundle</span>
+              <span class="d-val mono">{{ res.model_details.checkpoint_filename }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="d-label">Best Validation Epoch</span>
+              <span class="d-val">Epoch {{ res.model_details.epoch }} ({{ res.model_details.version }})</span>
+            </div>
+          </div>
+          <div class="prep-summary">
+            <strong>Preprocessing Pipeline:</strong> {{ res.model_details.preprocessing_summary }}
+          </div>
+        </div>
+      }
+    </section>
+  </div>
+} @else {
+  <div class="clinical-card loading-skeleton">
+    Loading patient study and running Module 1 triage inference…
+  </div>
+}

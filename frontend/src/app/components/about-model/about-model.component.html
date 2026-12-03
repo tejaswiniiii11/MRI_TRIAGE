@@ -1,0 +1,126 @@
+<div class="about-stack">
+  <section class="clinical-card hero-card">
+    <div class="hero-badge">Module 1 · Technical &amp; Clinical Architecture</div>
+    <h2 class="hero-title">Automated Brain MRI General Abnormality Triage</h2>
+    <p class="hero-copy">
+      Module 1 analyzes variable-length <strong>Coronal T2-FLAIR</strong> brain MRI studies to separate
+      normal from potentially abnormal scans for radiology worklist prioritisation. Frozen self-supervised
+      or convolutional slice encoders extract per-slice embeddings, which are aggregated into a unified
+      patient-level representation before binary classification.
+    </p>
+
+    <!-- Visual Pipeline Flow -->
+    <div class="pipeline-row">
+      <div class="pipe-step">
+        <span class="pipe-num">1</span>
+        <strong>DICOM Ingestion</strong>
+        <p>Spatial sorting by ImagePositionPatient &amp; >5% brain-tissue coverage filtering.</p>
+      </div>
+      <div class="pipe-arrow" aria-hidden="true">→</div>
+      <div class="pipe-step">
+        <span class="pipe-num">2</span>
+        <strong>Slice Normalization</strong>
+        <p>1st–99th percentile intensity z-score &amp; aspect-preserved 224×224 RGB padding.</p>
+      </div>
+      <div class="pipe-arrow" aria-hidden="true">→</div>
+      <div class="pipe-step">
+        <span class="pipe-num">3</span>
+        <strong>Frozen Vision Encoder</strong>
+        <p>DINOv2-Base (768-D) or ResNet-18 (512-D) frozen slice feature extraction.</p>
+      </div>
+      <div class="pipe-arrow" aria-hidden="true">→</div>
+      <div class="pipe-step">
+        <span class="pipe-num">4</span>
+        <strong>Attention Pooling &amp; MLP</strong>
+        <p>Variable-slice pooling (+ optional Age fusion) producing triage probability &amp; slice weights.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="about-grid">
+    @if (activeModel(); as m) {
+      <section class="clinical-card info-panel tabular-nums">
+        <div class="card-header">
+          <h3 class="card-title">Active Checkpoint Specification</h3>
+        </div>
+        <dl class="spec-list">
+          <div><dt>Model Name</dt><dd>{{ m.name }}</dd></div>
+          <div><dt>Backbone</dt><dd>{{ m.details.backbone_display }}</dd></div>
+          <div><dt>Embedding Size</dt><dd>{{ m.details.embedding_dim }}-D per slice</dd></div>
+          <div><dt>Pooling Mechanism</dt><dd>{{ m.details.pooling_display }}</dd></div>
+          <div><dt>Formulation</dt><dd>{{ m.details.formulation }}</dd></div>
+          <div><dt>Checkpoint File</dt><dd class="mono">{{ m.details.checkpoint_filename }}</dd></div>
+          <div><dt>External Test ROC-AUC</dt><dd>{{ m.metrics_at_default.roc_auc.toFixed(4) }}</dd></div>
+        </dl>
+      </section>
+    }
+
+    <section class="clinical-card info-panel">
+      <div class="card-header">
+        <h3 class="card-title">Age-Aware vs. Age-Independent Formulations</h3>
+      </div>
+      <div class="form-cards">
+        <div class="form-box">
+          <strong>Age-Independent Formulation</strong>
+          <p>
+            Relabels mild age-expected <code>non_significant</code> findings as Abnormal and classifies purely
+            from MRI slice embeddings without clinical age input. Achieves the highest external test
+            discrimination (<strong>v3 AUC 0.9496</strong>, <strong>v2 AUC 0.9336</strong>).
+          </p>
+        </div>
+        <div class="form-box">
+          <strong>Age-Aware Formulation</strong>
+          <p>
+            Retains <code>non_significant</code> cases in the Normal class and fuses z-score normalized
+            patient age (years) into the MLP classification head, modeling age-conditioned normal
+            variations (<strong>v2 AUC 0.9045</strong>, <strong>Specificity 87.27%</strong>).
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="clinical-card info-panel tabular-nums">
+      <div class="card-header">
+        <h3 class="card-title">Dataset Partition &amp; Leakage Protection</h3>
+      </div>
+      <p class="panel-copy">
+        All splits are strictly grouped at the <strong>patient level</strong> so slices from the same study
+        never cross train, validation, or external test partitions.
+      </p>
+      <div class="cohort-stats">
+        <div class="cs-card">
+          <span class="cs-n">{{ cohortCounts()['train'] || 756 }}</span>
+          <span class="cs-lbl">Training Studies (BrainGen)</span>
+        </div>
+        <div class="cs-card">
+          <span class="cs-n">{{ cohortCounts()['val'] || 100 }}</span>
+          <span class="cs-lbl">Validation Studies (BrainGen)</span>
+        </div>
+        <div class="cs-card">
+          <span class="cs-n">{{ cohortCounts()['test'] || 130 }}</span>
+          <span class="cs-lbl">Unseen External Test Studies</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="clinical-card info-panel safety-panel">
+      <div class="card-header">
+        <h3 class="card-title">Clinical Scope &amp; Intended Use</h3>
+      </div>
+      <ul class="safety-list">
+        <li>
+          <strong>Worklist Prioritisation Only:</strong> Outputs distinguish Routine Review vs. Prioritised /
+          Urgent Review and do not constitute an autonomous diagnosis or specific pathology label.
+        </li>
+        <li>
+          <strong>Explainability Guardrail:</strong> Attention weights highlight which Coronal T2-FLAIR
+          slices drove the patient-level score; clinicians must always review the full DICOM series.
+        </li>
+        <li>
+          <strong>Sequence Scope:</strong> Trained and validated exclusively on Coronal T2-FLAIR brain MRI
+          acquisitions.
+        </li>
+      </ul>
+    </section>
+  </div>
+</div>

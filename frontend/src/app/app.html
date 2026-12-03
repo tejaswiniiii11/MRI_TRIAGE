@@ -1,0 +1,76 @@
+<div class="app-shell">
+  <app-sidebar
+    [activeTab]="activeTab()"
+    [health]="health()"
+    (tabSelected)="onTabSelected($event)"
+  />
+
+  <main class="main-workspace">
+    <app-top-bar
+      [models]="models()"
+      [selectedModelId]="selectedModelId()"
+      [activeModel]="activeModel()"
+      [cohort]="selectedCohort()"
+      [cohortCounts]="cohortCounts()"
+      [patients]="patients()"
+      [selectedPatientId]="selectedPatientId()"
+      [loadingInference]="loadingInference()"
+      (modelChanged)="onModelChanged($event)"
+      (cohortChanged)="onCohortChanged($event)"
+      (patientChanged)="onPatientChanged($event)"
+      (stepPatient)="onStepPatient($event)"
+    />
+
+    @if (errorMessage(); as err) {
+      <div class="error-banner" role="alert">
+        <strong>Notice:</strong> {{ err }}
+      </div>
+    }
+
+    <div class="tab-content">
+      @switch (activeTab()) {
+        @case ('analysis') {
+          <app-patient-analysis
+            [inference]="inferenceResult()"
+            [activeModel]="activeModel()"
+            [currentSliceIndex]="currentSliceIndex()"
+            [sliceViewMode]="sliceViewMode()"
+            [threshold]="threshold()"
+            [ageOverride]="ageOverride()"
+            [loading]="loadingInference()"
+            (sliceChanged)="onSliceChanged($event)"
+            (viewModeChanged)="onViewModeChanged($event)"
+            (thresholdChanged)="onThresholdChanged($event)"
+            (ageChanged)="onAgeChanged($event)"
+            (openPerformanceTab)="onTabSelected('performance')"
+          />
+        }
+        @case ('performance') {
+          <app-model-performance
+            [performance]="modelPerformance()"
+            [models]="models()"
+            [selectedModelId]="selectedModelId()"
+            [threshold]="threshold()"
+            [loading]="loadingPerformance()"
+            (thresholdChanged)="onThresholdChanged($event)"
+            (modelSelected)="onModelChanged($event)"
+          />
+        }
+        @case ('about') {
+          <app-about-model
+            [activeModel]="activeModel()"
+            [cohortCounts]="cohortCounts()"
+          />
+        }
+      }
+    </div>
+
+    <footer class="disclaimer-footer">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <circle cx="10" cy="10" r="8" />
+        <path d="M10 13.5V9.5M10 6.5h.01" stroke-linecap="round" />
+      </svg>
+      <span>{{ disclaimer() }}</span>
+    </footer>
+  </main>
+</div>

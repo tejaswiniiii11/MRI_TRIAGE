@@ -1,0 +1,176 @@
+<section class="clinical-card viewer-card">
+  <div class="card-header viewer-header">
+    <div class="card-title-group">
+      <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 8v8M8 12h8" />
+      </svg>
+      <h2 class="card-title">MRI Viewer</h2>
+      @if (sliceInfo(); as info) {
+        @if (info.is_top_contributing && info.top_rank) {
+          <span class="top-slice-pill tabular-nums">
+            Top #{{ info.top_rank }} Contributing Slice
+          </span>
+        }
+      }
+    </div>
+
+    <div class="viewer-header-right">
+      <div class="mode-toggle" role="group" aria-label="Image View Mode">
+        <button
+          type="button"
+          class="mode-btn"
+          [class.active]="viewMode() === 'original'"
+          (click)="setMode('original')"
+        >
+          Original DICOM
+        </button>
+        <button
+          type="button"
+          class="mode-btn"
+          [class.active]="viewMode() === 'preprocessed'"
+          (click)="setMode('preprocessed')"
+        >
+          Preprocessed (224×224)
+        </button>
+      </div>
+      <span class="seq-badge">{{ mriSequence() }}</span>
+    </div>
+  </div>
+
+  <div
+    class="viewport"
+    [class.zoomable]="zoomLevel() > 1"
+    [class.dragging]="isDragging()"
+    (mousedown)="onMouseDown($event)"
+    (mousemove)="onMouseMove($event)"
+    (mouseup)="onMouseUp()"
+    (mouseleave)="onMouseUp()"
+  >
+    @if (imageUrl(); as url) {
+      <img
+        class="slice-img"
+        [src]="url"
+        [alt]="'MRI Slice ' + (currentSliceIndex() + 1) + ' of ' + totalSlices()"
+        [style.transform]="imageTransform()"
+        draggable="false"
+      />
+    } @else {
+      <div class="viewport-empty">Loading MRI slice…</div>
+    }
+
+    <div class="slice-counter tabular-nums">
+      Slice {{ totalSlices() > 0 ? currentSliceIndex() + 1 : 0 }} / {{ totalSlices() }}
+    </div>
+
+    <button
+      type="button"
+      class="nav-arrow left"
+      aria-label="Previous slice"
+      title="Previous slice (←)"
+      [disabled]="currentSliceIndex() <= 0"
+      (click)="prevSlice()"
+    >
+      ‹
+    </button>
+
+    <button
+      type="button"
+      class="nav-arrow right"
+      aria-label="Next slice"
+      title="Next slice (→)"
+      [disabled]="currentSliceIndex() >= totalSlices() - 1"
+      (click)="nextSlice()"
+    >
+      ›
+    </button>
+
+    <div class="viewport-tools">
+      <button type="button" class="tool-btn" title="Zoom out" (click)="zoomOut()" [disabled]="zoomLevel() <= 1">
+        −
+      </button>
+      <button type="button" class="tool-btn zoom-readout tabular-nums" title="Reset zoom" (click)="resetZoom()">
+        {{ (zoomLevel() * 100).toFixed(0) }}%
+      </button>
+      <button type="button" class="tool-btn" title="Zoom in" (click)="zoomIn()" [disabled]="zoomLevel() >= 2.5">
+        +
+      </button>
+      <button type="button" class="tool-btn" title="Fullscreen viewer" (click)="toggleFullscreen()">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M3 7V3h4M17 7V3h-4M3 13v4h4M17 13v4h-4" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="slider-row">
+    <span class="slider-bound tabular-nums">1</span>
+    <input
+      type="range"
+      class="slice-slider"
+      aria-label="MRI Slice Slider"
+      min="0"
+      [max]="totalSlices() > 0 ? totalSlices() - 1 : 0"
+      [value]="currentSliceIndex()"
+      (input)="onSliderInput($event)"
+      [disabled]="totalSlices() <= 1"
+    />
+    <span class="slider-bound tabular-nums">{{ totalSlices() }}</span>
+  </div>
+
+  @if (sliceInfo(); as info) {
+    <div class="current-slice-bar tabular-nums">
+      <div class="cs-item">
+        <span class="cs-label">Current Slice</span>
+        <span class="cs-value">#{{ info.slice_number }} / {{ totalSlices() }}</span>
+      </div>
+      <div class="cs-divider"></div>
+      <div class="cs-item">
+        <span class="cs-label">Relative Position</span>
+        <span class="cs-value">{{ info.relative_position.toFixed(3) }}</span>
+      </div>
+      <div class="cs-divider"></div>
+      <div class="cs-item">
+        <span class="cs-label">Attention Weight</span>
+        @if (supportsAttention() && info.attention_weight !== null) {
+          <span class="cs-value accent">
+            {{ info.attention_weight.toFixed(4) }} ({{ info.attention_percentage?.toFixed(2) }}%)
+          </span>
+        } @else {
+          <span class="cs-value muted">N/A (Pooling)</span>
+        }
+      </div>
+    </div>
+  }
+</section>
+
+@if (fullscreenOpen()) {
+  <div class="lightbox-backdrop" (click)="toggleFullscreen()">
+    <div class="lightbox-dialog" (click)="$event.stopPropagation()">
+      <div class="lightbox-top">
+        <div class="lightbox-title tabular-nums">
+          Patient {{ patientId() }} · {{ mriSequence() }} · Slice {{ currentSliceIndex() + 1 }} / {{ totalSlices() }}
+          ({{ viewMode() === 'original' ? 'Original DICOM' : 'Preprocessed 224×224' }})
+        </div>
+        <button type="button" class="lightbox-close" (click)="toggleFullscreen()">Close (Esc)</button>
+      </div>
+      <div class="lightbox-stage">
+        @if (imageUrl(); as url) {
+          <img [src]="url" alt="Fullscreen MRI Slice" />
+        }
+      </div>
+      <div class="lightbox-controls">
+        <button type="button" (click)="prevSlice()" [disabled]="currentSliceIndex() <= 0">‹ Previous</button>
+        <input
+          type="range"
+          min="0"
+          [max]="totalSlices() > 0 ? totalSlices() - 1 : 0"
+          [value]="currentSliceIndex()"
+          (input)="onSliderInput($event)"
+        />
+        <button type="button" (click)="nextSlice()" [disabled]="currentSliceIndex() >= totalSlices() - 1">Next ›</button>
+      </div>
+    </div>
+  </div>
+}

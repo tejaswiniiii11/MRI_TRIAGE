@@ -1,0 +1,203 @@
+<section class="clinical-card attention-card">
+  <div class="card-header">
+    <div class="card-title-group">
+      <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M3 17l5-5 4 3 5-7 4 4" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M3 21h18" stroke-linecap="round" />
+      </svg>
+      <h2 class="card-title">Slice Attention Profile</h2>
+    </div>
+    <span class="chart-hint">Click any slice node to inspect in viewer</span>
+  </div>
+
+  @if (supportsAttention() && chartData(); as data) {
+    <div class="chart-stage">
+      <svg
+        class="attention-svg"
+        [attr.viewBox]="'0 0 ' + svgWidth + ' ' + svgHeight"
+        preserveAspectRatio="xMidYMid meet"
+        role="img"
+        aria-label="Slice Attention Weight Profile"
+      >
+        <defs>
+          <linearGradient id="attnAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#0d9488" stop-opacity="0.26" />
+            <stop offset="100%" stop-color="#0d9488" stop-opacity="0.02" />
+          </linearGradient>
+        </defs>
+
+        <!-- Horizontal grid lines & Y labels -->
+        @for (tick of data.yTicks; track tick.label) {
+          <line
+            [attr.x1]="padLeft"
+            [attr.y1]="tick.y"
+            [attr.x2]="svgWidth - padRight"
+            [attr.y2]="tick.y"
+            stroke="#e2e8f0"
+            stroke-width="1"
+            [attr.stroke-dasharray]="tick.val === 0 ? '' : '3 3'"
+          />
+          <text
+            [attr.x]="padLeft - 8"
+            [attr.y]="tick.y + 4"
+            text-anchor="end"
+            class="axis-label tabular-nums"
+          >
+            {{ tick.label }}
+          </text>
+        }
+
+        <!-- X labels -->
+        @for (xt of data.xTicks; track xt.label) {
+          <text
+            [attr.x]="xt.x"
+            [attr.y]="svgHeight - 14"
+            text-anchor="middle"
+            class="axis-label tabular-nums"
+          >
+            {{ xt.label }}
+          </text>
+        }
+
+        <!-- Axis titles -->
+        <text
+          [attr.x]="padLeft + plotWidth / 2"
+          [attr.y]="svgHeight - 2"
+          text-anchor="middle"
+          class="axis-title"
+        >
+          Relative Slice Position (0.0 → 1.0)
+        </text>
+        <text
+          [attr.x]="14"
+          [attr.y]="padTop + plotHeight / 2"
+          text-anchor="middle"
+          [attr.transform]="'rotate(-90 14 ' + (padTop + plotHeight / 2) + ')'"
+          class="axis-title"
+        >
+          Attention Weight
+        </text>
+
+        <!-- Area fill + profile curve -->
+        <path [attr.d]="data.areaPath" fill="url(#attnAreaGrad)" />
+        <path
+          [attr.d]="data.linePath"
+          fill="none"
+          stroke="#0f766e"
+          stroke-width="2.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        <!-- Active slice vertical crosshair -->
+        @if (activePoint(); as ap) {
+          <line
+            [attr.x1]="ap.x"
+            [attr.y1]="padTop"
+            [attr.x2]="ap.x"
+            [attr.y2]="padTop + plotHeight"
+            stroke="#0f172a"
+            stroke-width="1.2"
+            stroke-dasharray="4 3"
+            opacity="0.45"
+          />
+        }
+
+        <!-- Interactive data nodes -->
+        @for (pt of data.points; track pt.slice.slice_index) {
+          @if (pt.slice.is_top_contributing) {
+            <circle
+              [attr.cx]="pt.x"
+              [attr.cy]="pt.y"
+              [attr.r]="pt.slice.top_rank === 1 ? 6 : 4.5"
+              [attr.fill]="pt.slice.top_rank === 1 ? '#e11d48' : '#0d9488'"
+              stroke="#ffffff"
+              stroke-width="1.8"
+            />
+          } @else if (pt.slice.slice_index === currentSliceIndex()) {
+            <circle
+              [attr.cx]="pt.x"
+              [attr.cy]="pt.y"
+              r="5"
+              fill="#0f172a"
+              stroke="#ffffff"
+              stroke-width="1.8"
+            />
+          } @else {
+            <circle
+              [attr.cx]="pt.x"
+              [attr.cy]="pt.y"
+              r="2.6"
+              fill="#0f766e"
+              opacity="0.55"
+            />
+          }
+
+          @if (pt.slice.slice_index === currentSliceIndex()) {
+            <circle
+              [attr.cx]="pt.x"
+              [attr.cy]="pt.y"
+              r="9"
+              fill="none"
+              stroke="#0f172a"
+              stroke-width="1.4"
+              opacity="0.35"
+            />
+          }
+
+          <!-- Generous click & hover hit target -->
+          <circle
+            class="hit-target"
+            [attr.cx]="pt.x"
+            [attr.cy]="pt.y"
+            r="11"
+            fill="transparent"
+            (mouseenter)="hoveredIndex.set(pt.slice.slice_index)"
+            (mouseleave)="hoveredIndex.set(null)"
+            (click)="selectPoint(pt.slice.slice_index)"
+          />
+        }
+      </svg>
+
+      @if (hoveredPoint(); as hp) {
+        <div
+          class="chart-tooltip tabular-nums"
+          [style.left.%]="(hp.x / svgWidth) * 100"
+          [style.top.%]="(hp.y / svgHeight) * 100"
+        >
+          <div class="tt-title">
+            Slice #{{ hp.slice.slice_number }}
+            @if (hp.slice.top_rank) {
+              <span class="tt-rank">Top #{{ hp.slice.top_rank }}</span>
+            }
+          </div>
+          <div class="tt-row">Pos: {{ hp.slice.relative_position.toFixed(3) }}</div>
+          <div class="tt-row">
+            Weight: {{ hp.slice.attention_weight?.toFixed(4) }} ({{ hp.slice.attention_percentage?.toFixed(2) }}%)
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="chart-legend">
+      <span class="legend-item"><span class="dot rank1"></span>Highest Attention Slice (#1)</span>
+      <span class="legend-item"><span class="dot top"></span>Top #2 &amp; #3 Slices</span>
+      <span class="legend-item"><span class="dot active"></span>Currently Viewed Slice</span>
+    </div>
+  } @else {
+    <div class="no-attention-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 8v4M12 16h.01" stroke-linecap="round" />
+      </svg>
+      <div>
+        <strong>Non-Attention Pooling Model Active</strong>
+        <p>
+          This ablation checkpoint uses global Max or Mean pooling across all slices, so per-slice
+          attention weights are not computed. Switch to a Position-Aware Attention or Attention Pooling
+          model to inspect slice contributions.
+        </p>
+      </div>
+    </div>
+  }
+</section>
