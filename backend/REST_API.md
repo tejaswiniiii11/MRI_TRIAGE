@@ -130,7 +130,7 @@ GET /api/models HTTP/1.1
         "checkpoint_filename": "best_module1_age_independent_v3.pt",
         "version": "v3",
         "epoch": 5,
-        "preprocessing_summary": "Slice intensity normalization (1st-99th percentile z-score), >5% brain tissue coverage filtering, aspect-ratio preserved resize & zero-padding to 224x224 RGB."
+        "preprocessing_summary": "3D physical slice ordering (ImageOrientationPatient/ImagePositionPatient normal projection) with pre-filter [0, 1] physical position normalization, slice intensity normalization (1st-99th percentile z-score), >5% brain tissue coverage filtering, and aspect-ratio preserved resize & zero-padding to 224x224 RGB."
       },
       "metrics_at_default": {
         "roc_auc": 0.9496,
@@ -174,34 +174,34 @@ GET /api/models/dinov2_pos_attn_v2_age_aware/performance?threshold=0.50 HTTP/1.1
   "cohort_size": 130,
   "threshold": 0.5,
   "metrics": {
-    "roc_auc": 0.9045,
+    "roc_auc": 0.9183,
     "accuracy": 82.31,
-    "balanced_accuracy": 82.97,
-    "sensitivity": 78.67,
-    "specificity": 87.27,
-    "precision": 89.39,
-    "f1_score": 0.8369
+    "balanced_accuracy": 83.21,
+    "sensitivity": 77.33,
+    "specificity": 89.09,
+    "precision": 90.62,
+    "f1_score": 0.8345
   },
   "confusion_matrix": {
-    "tp": 59,
-    "tn": 48,
-    "fp": 7,
-    "fn": 16,
+    "tp": 58,
+    "tn": 49,
+    "fp": 6,
+    "fn": 17,
     "total": 130,
     "matrix": [
-      [48, 7],
-      [16, 59]
+      [49, 6],
+      [17, 58]
     ]
   },
   "roc_curve": {
     "fpr": [0.0, 0.0, 0.018182, 1.0],
     "tpr": [0.0, 0.013333, 0.253333, 1.0],
     "thresholds": [1.0, 0.994211, 0.961023, 0.002145],
-    "auc": 0.9045,
+    "auc": 0.9183,
     "operating_point": {
       "threshold": 0.5,
-      "fpr": 0.1273,
-      "tpr": 0.7867
+      "fpr": 0.1091,
+      "tpr": 0.7733
     }
   }
 }
@@ -367,7 +367,7 @@ Runs patient-level Module 1 general abnormality inference using the requested mo
     "checkpoint_filename": "best_module1_age_aware_v2.pt",
     "version": "v2",
     "epoch": 6,
-    "preprocessing_summary": "Slice intensity normalization (1st-99th percentile z-score), >5% brain tissue coverage filtering, aspect-ratio preserved resize & zero-padding to 224x224 RGB."
+    "preprocessing_summary": "3D physical slice ordering (ImageOrientationPatient/ImagePositionPatient normal projection) with pre-filter [0, 1] physical position normalization, slice intensity normalization (1st-99th percentile z-score), >5% brain tissue coverage filtering, and aspect-ratio preserved resize & zero-padding to 224x224 RGB."
   },
   "prediction": "ABNORMAL",
   "abnormality_probability": 0.924135,

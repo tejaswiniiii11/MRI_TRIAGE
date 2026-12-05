@@ -34,8 +34,10 @@ POOLING_DISPLAY_NAMES = {
 ATTENTION_POOLING_TYPES = {"position_attention", "attention"}
 
 PREPROCESSING_SUMMARY = (
-    "Slice intensity normalization (1st-99th percentile z-score), >5% brain tissue coverage "
-    "filtering, aspect-ratio preserved resize & zero-padding to 224x224 RGB."
+    "3D physical slice ordering (ImageOrientationPatient/ImagePositionPatient normal projection) "
+    "with pre-filter [0, 1] physical position normalization, slice intensity normalization "
+    "(1st-99th percentile z-score), >5% brain tissue coverage filtering, and aspect-ratio "
+    "preserved resize & zero-padding to 224x224 RGB."
 )
 
 DEFAULT_MODEL_ID = "dinov2_attn_v3"

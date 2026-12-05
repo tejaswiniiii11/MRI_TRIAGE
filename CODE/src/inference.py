@@ -150,12 +150,14 @@ class Module1InferenceEngine:
         """
         End-to-end inference directly from a raw patient DICOM directory.
         """
-        slices = load_patient_dicom_slices(dicom_folder)
+        slices, coords = load_patient_dicom_slices(dicom_folder, return_coords=True)
         if not slices:
             raise ValueError(f"No valid DICOM slices found in {dicom_folder}")
             
         backbone_model = self._get_backbone()
-        embeddings, positions = extract_patient_embeddings(backbone_model, slices, device=self.device)
+        embeddings, positions = extract_patient_embeddings(
+            backbone_model, slices, slice_coords=coords, device=self.device
+        )
         
         return self.predict_from_embeddings(embeddings, positions, age=age, threshold=threshold)
 

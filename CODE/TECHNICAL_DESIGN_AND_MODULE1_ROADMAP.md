@@ -51,7 +51,7 @@ This specification governs **Module 1 (General Abnormality Detection)**.
 1. **Patient-Level Classification**: Predictions are made for the entire patient study, not for independent slices.
 2. **2D Foundation Model Backbone**: Frozen pretrained **DINOv2-Base** (`dinov2_vitb14`) extracts a fixed 768-D representation per 2D slice.
 3. **Variable Slice Handling**: Patient slice counts vary ($N \in [17, 33]$). No forced volume resampling or slice deletion is performed.
-4. **Position-Aware Attention Pooling**: Attaches normalized relative slice position $p_i = \frac{i}{N-1}$ to each slice feature vector and learns dynamic attention weights $\alpha_i$ to aggregate slices into a single 768-D patient representation.
+4. **Position-Aware Attention Pooling**: Attaches pre-filter normalized 3D physical slice position $p_i \in [0.0, 1.0]$ (computed via `ImageOrientationPatient` + `ImagePositionPatient` normal projection and preserved across foreground filtering) to each slice feature vector and learns dynamic attention weights $\alpha_i$ to aggregate slices into a single 768-D patient representation.
 5. **No Data Leakage**: All data splits are performed strictly at the patient level. All slices from a single patient reside in the same split partition.
 
 ---
@@ -100,8 +100,10 @@ Each patient study is processed through the following deterministic pipeline:
 [Coronal T2-FLAIR DICOM Stack]
              │
              ▼
-1. DICOM Slice Sorting & Metadata Inspection
-   - Order slices spatially by ImagePositionPatient[2] (Z-coordinate) or SliceLocation
+1. DICOM Slice Sorting & 3D Physical Coordinate Extraction
+   - Compute unit slice normal $\mathbf{n} = (\mathbf{r} \times \mathbf{c}) / \|\mathbf{r} \times \mathbf{c}\|$ from `ImageOrientationPatient`
+   - Project `ImagePositionPatient` onto $\mathbf{n}$ ($c_i = \mathbf{p}_i \cdot \mathbf{n}$) and sort slices by $c_i$
+   - Normalize full-scan physical coordinates to $[0.0, 1.0]$ BEFORE foreground filtering
              │
              ▼
 2. Brain Localization & Bounding Box Cropping (SynthStrip)
@@ -113,6 +115,7 @@ Each patient study is processed through the following deterministic pipeline:
 3. Brain Coverage Slice Filtering
    - Calculate brain pixel coverage ratio per slice: ratio = (brain_pixels / total_pixels)
    - Exclude extreme edge slices where ratio < 0.05 (5% brain coverage)
+   - Keep each surviving slice paired with its original normalized physical position $p_i$
              │
              ▼
 4. Intensity Normalization
@@ -132,7 +135,7 @@ Each patient study is processed through the following deterministic pipeline:
 7. DINOv2 Feature Extraction & Embedding Caching
    - Pass tensor (N, 3, 224, 224) through frozen DINOv2-Base (dinov2_vitb14)
    - Extract CLS token output: (N, 768)
-   - Save feature tensor and relative positions p_i to disk (.pt files)
+   - Save feature tensor and preserved physical positions $p_i$ to disk (.pt files)
 ```
 
 ---
@@ -151,14 +154,16 @@ We utilize **DINOv2-Base** (`dinov2_vitb14`), a self-supervised Vision Transform
 
 ## 6. Variable-Length Slice Aggregation: Position-Aware Attention Pooling
 
-### 6.1 Relative Slice Position Computation
-For a study containing $N$ valid slices indexed $i \in \{0, 1, \dots, N-1\}$, the normalized relative position $p_i$ is defined as:
-$$p_i = \frac{i}{N - 1} \in [0.0, 1.0]$$
-- $p_i \approx 0.0$: Anterior / initial slices of stack.
+### 6.1 Physical Slice Position Computation
+For each DICOM slice $i$ in the full sorted acquisition, we compute its physical coordinate along the unit slice normal $\mathbf{n} = \frac{\mathbf{r} \times \mathbf{c}}{\|\mathbf{r} \times \mathbf{c}\|}$ (from `ImageOrientationPatient` row/column direction vectors $\mathbf{r}, \mathbf{c}$ and `ImagePositionPatient` $\mathbf{p}_i$):
+$$c_i = \mathbf{p}_i \cdot \mathbf{n}$$
+Before foreground filtering, physical coordinates are min-max normalized across the full scan ($c_{\min} = \min_j c_j$, $c_{\max} = \max_j c_j$; defaulting to $0.5$ if single-slice or zero-span):
+$$p_i = \frac{c_i - c_{\min}}{c_{\max} - c_{\min}} \in [0.0, 1.0]$$
+- $p_i \approx 0.0$: Anterior / initial physical end of the acquisition.
 - $p_i \approx 0.5$: Mid-brain slices.
-- $p_i \approx 1.0$: Posterior / end slices of stack.
+- $p_i \approx 1.0$: Posterior / opposite physical end of the acquisition.
 
-This relative encoding ensures invariance to slice count differences ($N=21$ vs $N=29$).
+When edge slices are excluded by the foreground coverage filter, each surviving slice keeps its original $p_i$ (no re-indexing), preserving true physical inter-slice spacing and anatomical location across variable acquisitions ($N=21$ vs $N=29$).
 
 ### 6.2 Position-Aware Attention Pooling Mathematical Formulation
 Let $\mathbf{z}_i \in \mathbb{R}^{768}$ be the DINOv2 feature vector of slice $i$, and $p_i \in [0, 1]$ be its scalar position.
@@ -344,17 +349,22 @@ The model is evaluated using the following comprehensive metrics suite:
 - Provide standalone `Module1InferenceEngine` API for one-line predictions from raw DICOM folders or embeddings.
 - Output: [`src/inference.py`](file:///c:/Users/Akash/Downloads/Bro%20project/CODE/src/inference.py).
 ### Phase 8: Enhanced v2 Training (>750 Images) & External Cohort Benchmark
-- Partitioned dataset into v2 split with **756 training cases** (> 750), **100 validation cases** (held-out BrainGen rest), and **130 external test cases** (datasets/test_data_mri1 with 	est_groundtruth.xlsx).
-- Preserved existing v1 models (est_module1_age_aware.pt and est_module1_age_independent.pt) and serialized new models with _v2 suffix:
-  - checkpoints/best_module1_age_aware_v2.pt: Test ROC-AUC **0.9045**, Test Accuracy **82.31%**, Sensitivity **78.67%**, Specificity **87.27%**.
-  - checkpoints/best_module1_age_independent_v2.pt: Test ROC-AUC **0.9336**, Test Accuracy **84.62%**, Sensitivity **92.00%**, Specificity **74.55%**.
+- Partitioned dataset into v2 split with **756 training cases** (> 750), **100 validation cases** (held-out BrainGen rest), and **130 external test cases** (`datasets/test_data_mri1` with `test_groundtruth.xlsx`).
+- Preserved existing v1 models (`best_module1_age_aware.pt` and `best_module1_age_independent.pt`, now archived in `old_checkpoints/`) and serialized new models with `_v2` suffix (updated after the Phase 10 physical position correction):
+  - `checkpoints/best_module1_age_aware_v2.pt`: Test ROC-AUC **0.9183**, Test Accuracy **82.31%**, Sensitivity **77.33%**, Specificity **89.09%**.
+  - `checkpoints/best_module1_age_independent_v2.pt`: Test ROC-AUC **0.9297**, Test Accuracy **83.85%**, Sensitivity **90.67%**, Specificity **74.55%**.
 
 ### Phase 9: Slice Aggregation Ablations, CNN Baseline (ResNet-18) & v3 Promotion (Completed ✅)
 - Added masked `MaxPooling` in `src/models.py` and multi-backbone feature caching (`dinov2`, `resnet18`, `efficientnetv2`) in `src/config.py`, `src/preprocess.py`, `src/train.py`, `src/evaluate.py`, and `src/inference.py`.
 - Evaluated slice aggregation ablations (`attention`, `position_attention`, `max`, `mean`) and a frozen **ResNet-18 (512-D)** CNN baseline on the best configuration (`age_independent`, 756/100/130 split) via `src/ablation_report.py` (`outputs/ablation_comparison_v2.csv`):
   - **DINOv2 + Attention Pooling (`v3`)**: Val ROC-AUC **0.9269**, Test ROC-AUC **0.9496**, Test Acc **89.23%**, Balanced Acc **89.45%**, Sens **88.00%**, Spec **90.91%**, F1 **0.9041**.
-  - **DINOv2 + Position-Aware Attention (`v2`)**: Val ROC-AUC **0.9208**, Test ROC-AUC **0.9336**, Test Acc **84.62%**, Balanced Acc **83.27%**, F1 **0.8734**.
+  - **DINOv2 + Position-Aware Attention (`v2`)**: Val ROC-AUC **0.9158**, Test ROC-AUC **0.9297**, Test Acc **83.85%**, Balanced Acc **82.61%**, F1 **0.8662**.
   - **DINOv2 + Mean Pooling**: Val ROC-AUC **0.9105**, Test ROC-AUC **0.9350**, Test Acc **70.00%**, Balanced Acc **74.00%**, F1 **0.6486**.
   - **DINOv2 + Max Pooling**: Val ROC-AUC **0.8350**, Test ROC-AUC **0.8776**, Test Acc **83.08%**, Balanced Acc **83.39%**, F1 **0.8472**.
-  - **ResNet-18 CNN Baselines**: Best Val ROC-AUC **0.8810** (`mean`) / **0.8768** (`position_attention`), Best Test ROC-AUC **0.9307** (`mean`) / **0.9258** (`position_attention`), Best Test Acc **83.08%** (`attention`), confirming DINOv2 outperforms ResNet-18 across every metric.
+  - **ResNet-18 CNN Baselines**: Best Val ROC-AUC **0.8810** (`mean`) / **0.8686** (`position_attention`), Best Test ROC-AUC **0.9307** (`mean`) / **0.9229** (`position_attention`), Best Test Acc **83.08%** (`attention` and `position_attention`), confirming DINOv2 outperforms ResNet-18 across every metric.
 - Promoted **DINOv2 + Attention Pooling (Age-Independent)** to `checkpoints/best_module1_age_independent_v3.pt` and updated all default inference, evaluation, and slice-attention consumers to `v3`.
+
+### Phase 10: Position-Aware Physical Coordinate Correction (Completed ✅)
+- Updated `src/preprocess.py` (`compute_slice_physical_position`, `load_patient_dicom_slices`, `extract_patient_embeddings`, `--force`) and `src/inference.py` (`predict_from_dicom_folder`) per `doc/position_aware_attention_correction.pdf`: slices are sorted by 3D normal projection (`ImageOrientationPatient` + `ImagePositionPatient`), physical coordinates are min-max normalized to `[0.0, 1.0]` before foreground filtering, and each surviving slice preserves its original physical position instead of rank-based `torch.linspace`.
+- Archived pre-correction embeddings in `processed/old_embeddings/` and all 12 previous checkpoints in `old_checkpoints/`. Regenerated all 986 DINOv2 and 986 ResNet-18 `.pt` caches (retaining the exact same slice sets across all 986 patients).
+- Verified `best_module1_age_independent_v3.pt` (Standard Attention, order-invariant) remained bit-for-bit unchanged (**0.9496** Test ROC-AUC, **89.23%** Test Acc), kept all 6 order-invariant UI checkpoints untouched, and retrained only the 3 Position-Aware Attention UI checkpoints (`best_module1_age_independent_v2.pt`, `best_module1_age_aware_v2.pt`, `best_module1_age_independent_v2_resnet18_position_attention.pt`).

@@ -8,22 +8,23 @@ Checked task Check CUDA device info
 
 **Yes, the implemented pipeline matches the guide PDF ([`Brain_MRI_Module1_Dataset_and_Modeling_Guide.pdf`](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/Brain_MRI_Module1_Dataset_and_Modeling_Guide.pdf) and [`POSSIBLE METHODOLOGY WE MAY FOLLOW.pdf`](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/POSSIBLE%20METHODOLOGY%20WE%20MAY%20FOLLOW.pdf)) exactly.**
 
-Here is the exact step-by-step pipeline executed in [`CODE/src/preprocess.py`](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/src/preprocess.py#L26-L134):
+Here is the exact step-by-step pipeline executed in [`CODE/src/preprocess.py`](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/src/preprocess.py):
 
-1. **Patient DICOM Ingestion & Anatomical Ordering**:
+1. **Patient DICOM Ingestion & 3D Physical Ordering**:
    - Reads all Coronal T2-FLAIR `.dcm` files for each patient.
-   - Slices are sorted along the patient's anatomical axis using `ImagePositionPatient[2]` (or `InstanceNumber`), ensuring slices are correctly ordered from anterior to posterior.
-2. **Brain Coverage Filtering (Non-brain slice exclusion)**:
+   - Computes the unit slice-normal vector from `ImageOrientationPatient` ($\mathbf{n} = (\mathbf{r} \times \mathbf{c}) / \|\mathbf{r} \times \mathbf{c}\|$) and projects `ImagePositionPatient` onto $\mathbf{n}$ ($c_i = \mathbf{p}_i \cdot \mathbf{n}$), sorting slices by $c_i$ (with fallback to `ImagePositionPatient[2]` or `InstanceNumber` if orientation tags are absent).
+2. **Pre-Filter Physical Position Normalization**:
+   - Normalizes the full sorted scan's physical coordinates into $[0.0, 1.0]$ via $p_i = (c_i - c_{\min}) / (c_{\max} - c_{\min})$ (or $0.5$ if single-slice/zero-span) **before** foreground filtering, preserving true relative inter-slice spacing.
+3. **Brain Coverage Filtering (Non-brain slice exclusion)**:
    - Slices with less than 5% brain tissue signal (`MIN_BRAIN_COVERAGE_RATIO = 0.05`) are discarded so empty/background skull-edge slices don't pollute the aggregation.
-3. **Robust Intensity Normalization**:
+   - Each surviving slice retains its **original normalized physical position $p_i$** instead of being renumbered after filtering.
+4. **Robust Intensity Normalization**:
    - For non-zero brain pixels, outliers are clipped to the 1st and 99th percentiles ($p_1, p_{99}$).
    - Intensity z-score standardization: $(I - \mu) / \sigma$.
-4. **Aspect-Ratio Preserving Resize & Square Padding**:
+5. **Aspect-Ratio Preserving Resize & Square Padding**:
    - Resized while maintaining native anatomical aspect ratio and zero-padded symmetrically into a square matrix of $224 \times 224$.
-5. **Channel Replication**:
+6. **Channel Replication**:
    - As mandated by the PDF, single-channel grayscale MR intensities are replicated across 3 identical channels (`[X, X, X]`) to meet ImageNet/ViT input requirements without inventing artificial false colors.
-6. **Relative Slice Position Indexing**:
-   - For a patient with $N$ valid slices, each slice $i$ receives a normalized relative position $p_i = \frac{i}{N-1} \in [0.0, 1.0]$.
 
 ---
 
@@ -38,7 +39,7 @@ Here is the exact step-by-step pipeline executed in [`CODE/src/preprocess.py`](f
   - Every 2D slice is encoded into a high-dimensional semantic feature vector of shape **$(1, 768)$**.
   - A patient study with $N$ slices produces an embedding matrix of shape **$(N, 768)$**, accompanied by a position vector of shape **$(N,)$**.
 - **Pre-cached Embeddings**:
-  - All **856 patients** have been pre-extracted and cached as `.pt` files in [`CODE/processed/embeddings/`](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/processed/embeddings).
+  - All **986 patients** (856 BrainGen + 130 external test) have been pre-extracted and cached as `.pt` files in [`CODE/processed/embeddings/`](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/processed/embeddings) (DINOv2) and [`CODE/processed/embeddings_resnet18/`](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/processed/embeddings_resnet18) (ResNet-18), with pre-correction caches archived in `CODE/processed/old_embeddings/`.
 
 ---
 
@@ -91,25 +92,25 @@ Splits are strictly partitioned at the **patient level** (all slices for any sin
 ### 5. Enhanced v2 Split (>750 Images for Training + External Test Cohort)
 
 To maximize learning representation while evaluating generalization on new data, the **v2** split was introduced:
-- **Training Cohort**: **756 patients** (> 750 images) sampled with stratification from BrainGen_deidentified (ridge.xlsx / ridge_modified.xlsx).
-- **Validation Cohort**: **100 patients** (the remaining held-out portion of BrainGen_deidentified).
-- **Test Cohort**: **130 patients** from the newly added datasets/test_data_mri1/ with ground truth from 	est_groundtruth.xlsx (55 Normal, 75 Abnormal).
+- **Training Cohort**: **756 patients** (> 750 images) sampled with stratification from `BrainGen_deidentified` (`bridge.xlsx` / `bridge_modified.xlsx`).
+- **Validation Cohort**: **100 patients** (the remaining held-out portion of `BrainGen_deidentified`).
+- **Test Cohort**: **130 patients** from the newly added `datasets/test_data_mri1/` with ground truth from `test_groundtruth.xlsx` (55 Normal, 75 Abnormal).
 
 ---
 
 ### 6. Checkpoint Status & Benchmark Results
 
-All models (v1 baselines and new v2 models) are preserved and available in [CODE/checkpoints/](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/checkpoints):
+All active curated models are preserved in [CODE/checkpoints/](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/checkpoints) (legacy pre-correction checkpoints are archived in `CODE/old_checkpoints/`):
 
 #### 🥇 v3 Promoted Champion & Ablation Benchmark (Trained on 756 Patients, Evaluated on `test_data_mri1` 130 Patients)
 
 | Model / Experiment | Backbone | Pooling | Val ROC-AUC | Val Acc | Test ROC-AUC | Test Acc | Test Bal. Acc | Test Sens | Test Spec | Test F1 |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Age-Independent v3 (PROMOTED)**<br>[`best_module1_age_independent_v3.pt`](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/checkpoints/best_module1_age_independent_v3.pt) | **DINOv2** | **Attention** | **0.9269** | **85.00%** | **0.9496** | **89.23%** | **89.45%** | 88.00% | **90.91%** | **0.9041** |
-| Age-Independent v2 | DINOv2 | Position-Aware Attn | 0.9208 | 84.00% | 0.9336 | 84.62% | 83.27% | **92.00%** | 74.55% | 0.8734 |
+| Age-Independent v2 | DINOv2 | Position-Aware Attn | 0.9158 | 83.00% | 0.9297 | 83.85% | 82.61% | **90.67%** | 74.55% | 0.8662 |
 | Age-Independent (Mean) | DINOv2 | Mean | 0.9105 | 62.00% | 0.9350 | 70.00% | 74.00% | 48.00% | 100.00% | 0.6486 |
 | Age-Independent (Max) | DINOv2 | Max | 0.8350 | 73.00% | 0.8776 | 83.08% | 83.39% | 81.33% | 85.45% | 0.8472 |
-| ResNet-18 Baseline (Pos-Attn) | ResNet-18 | Position-Aware Attn | 0.8768 | 81.00% | 0.9258 | 81.54% | 82.30% | 77.33% | 87.27% | 0.8286 |
+| ResNet-18 Baseline (Pos-Attn) | ResNet-18 | Position-Aware Attn | 0.8686 | 80.00% | 0.9229 | 83.08% | 84.12% | 77.33% | 90.91% | 0.8406 |
 | ResNet-18 Baseline (Attn) | ResNet-18 | Attention | 0.8621 | 73.00% | 0.9198 | 83.08% | 83.64% | 80.00% | 87.27% | 0.8451 |
 | ResNet-18 Baseline (Mean) | ResNet-18 | Mean | 0.8810 | 73.00% | 0.9307 | 76.15% | 78.36% | 64.00% | 92.73% | 0.7559 |
 | ResNet-18 Baseline (Max) | ResNet-18 | Max | 0.8325 | 67.00% | 0.8890 | 79.23% | 81.03% | 69.33% | 92.73% | 0.7939 |
@@ -118,12 +119,12 @@ All models (v1 baselines and new v2 models) are preserved and available in [CODE
 
 | Model / Checkpoint | Target Split | ROC-AUC | Accuracy | Balanced Acc | Sensitivity | Specificity | F1 Score |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Age-Aware v2**<br>[est_module1_age_aware_v2.pt](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/checkpoints/best_module1_age_aware_v2.pt) | **Test (	est_data_mri1)**<br>Val (BrainGen Rest) | **0.9045**<br>0.9037 | **82.31%**<br>83.00% | **82.97%**<br>83.60% | **78.67%**<br>73.58% | **87.27%**<br>93.62% | **0.8369**<br>0.8211 |
-| **Age-Independent v2**<br>[est_module1_age_independent_v2.pt](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/checkpoints/best_module1_age_independent_v2.pt) | **Test (	est_data_mri1)**<br>Val (BrainGen Rest) | **0.9336**<br>0.9208 | **84.62%**<br>84.00% | **83.27%**<br>82.92% | **92.00%**<br>89.66% | **74.55%**<br>76.19% | **0.8734**<br>0.8667 |
+| **Age-Aware v2**<br>[`best_module1_age_aware_v2.pt`](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/checkpoints/best_module1_age_aware_v2.pt) | **Test (`test_data_mri1`)**<br>Val (BrainGen Rest) | **0.9183**<br>0.8908 | **82.31%**<br>80.00% | **83.21%**<br>80.53% | **77.33%**<br>71.70% | **89.09%**<br>89.36% | **0.8345**<br>0.7917 |
+| **Age-Independent v2**<br>[`best_module1_age_independent_v2.pt`](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/checkpoints/best_module1_age_independent_v2.pt) | **Test (`test_data_mri1`)**<br>Val (BrainGen Rest) | **0.9297**<br>0.9158 | **83.85%**<br>83.00% | **82.61%**<br>82.06% | **90.67%**<br>87.93% | **74.55%**<br>76.19% | **0.8662**<br>0.8571 |
 
-#### 📌 v1 Baseline Models (70/15/15 BrainGen Split)
+#### 📌 v1 Baseline Models (70/15/15 BrainGen Split — Archived in `CODE/old_checkpoints/`)
 
-1. **Age-Aware Best Checkpoint** ([est_module1_age_aware.pt](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/checkpoints/best_module1_age_aware.pt)):
+1. **Age-Aware Best Checkpoint** ([`best_module1_age_aware.pt`](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/old_checkpoints/best_module1_age_aware.pt)):
    - **Validation ROC-AUC**: **0.8566** | Accuracy: **76.0%** | Sensitivity: **77.9%** | Specificity: **73.8%**
-2. **Age-Independent Best Checkpoint** ([est_module1_age_independent.pt](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/checkpoints/best_module1_age_independent.pt)):
+2. **Age-Independent Best Checkpoint** ([`best_module1_age_independent.pt`](file:///c:/Users/Akash/OneDrive/Desktop/Project/MRI%20Stroke%20(Bro)/CODE/old_checkpoints/best_module1_age_independent.pt)):
    - **Validation ROC-AUC**: **0.8711** | Accuracy: **70.3%** | Sensitivity: **52.7%** | Specificity: **94.4%**

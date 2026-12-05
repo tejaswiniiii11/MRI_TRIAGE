@@ -1,10 +1,10 @@
 Experiment,Checkpoint,Backbone,Pooling,Ablation,BestEpoch,Val_AUC,Val_Acc,Val_BalAcc,Test_AUC,Test_Acc,Test_BalAcc,Test_Sens,Test_Spec,Test_F1
 DINOv2 + Attention Pooling (Age-Independent v3 - BEST),best_module1_age_independent_v3.pt,dinov2,attention,age_independent,5,0.9269,85.0,85.1,0.9496,89.23,89.45,88.0,90.91,0.9041
-DINOv2 + Position-Aware Attn (Age-Independent v2),best_module1_age_independent_v2.pt,dinov2,position_attention,age_independent,11,0.9208,84.0,82.92,0.9336,84.62,83.27,92.0,74.55,0.8734
-DINOv2 + Position-Aware Attn (Age-Aware v2),best_module1_age_aware_v2.pt,dinov2,position_attention,age_aware,6,0.9037,83.0,83.6,0.9045,82.31,82.97,78.67,87.27,0.8369
+DINOv2 + Position-Aware Attn (Age-Independent v2),best_module1_age_independent_v2.pt,dinov2,position_attention,age_independent,11,0.9158,83.0,82.06,0.9297,83.85,82.61,90.67,74.55,0.8662
+DINOv2 + Position-Aware Attn (Age-Aware v2),best_module1_age_aware_v2.pt,dinov2,position_attention,age_aware,6,0.8908,80.0,80.53,0.9183,82.31,83.21,77.33,89.09,0.8345
 DINOv2 + Max Pooling (Age-Independent),best_module1_age_independent_v2_dinov2_max.pt,dinov2,max,age_independent,1,0.835,73.0,75.08,0.8776,83.08,83.39,81.33,85.45,0.8472
 DINOv2 + Mean Pooling (Age-Independent),best_module1_age_independent_v2_dinov2_mean.pt,dinov2,mean,age_independent,12,0.9105,62.0,67.24,0.935,70.0,74.0,48.0,100.0,0.6486
-ResNet-18 + Position-Aware Attn (Age-Independent),best_module1_age_independent_v2_resnet18_position_attention.pt,resnet18,position_attention,age_independent,2,0.8768,81.0,81.65,0.9258,81.54,82.3,77.33,87.27,0.8286
+ResNet-18 + Position-Aware Attn (Age-Independent),best_module1_age_independent_v2_resnet18_position_attention.pt,resnet18,position_attention,age_independent,2,0.8686,80.0,80.79,0.9229,83.08,84.12,77.33,90.91,0.8406
 ResNet-18 + Attention Pooling (Age-Independent),best_module1_age_independent_v2_resnet18_attention.pt,resnet18,attention,age_independent,1,0.8621,73.0,74.1,0.9198,83.08,83.64,80.0,87.27,0.8451
 ResNet-18 + Max Pooling (Age-Independent),best_module1_age_independent_v2_resnet18_max.pt,resnet18,max,age_independent,1,0.8325,67.0,69.91,0.889,79.23,81.03,69.33,92.73,0.7939
 ResNet-18 + Mean Pooling (Age-Independent),best_module1_age_independent_v2_resnet18_mean.pt,resnet18,mean,age_independent,4,0.881,73.0,75.41,0.9307,76.15,78.36,64.0,92.73,0.7559

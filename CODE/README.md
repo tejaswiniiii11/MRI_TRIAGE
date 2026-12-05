@@ -11,7 +11,7 @@
 
 This repository contains the containerized implementation of **Module 1 (General Abnormality Detection)** for the **Automated Brain MRI Triage System**. 
 
-The system analyzes **Coronal T2-FLAIR** brain MRI studies to perform patient-level binary classification into **Normal** vs **Abnormal**. It uses a frozen **DINOv2-Base** Vision Transformer (`dinov2_vitb14`) for 2D slice feature extraction combined with **Position-Aware Attention Pooling** to aggregate variable slice counts (17 to 33 slices) into a unified 768-D patient representation.
+The system analyzes **Coronal T2-FLAIR** brain MRI studies to perform patient-level binary classification into **Normal** vs **Abnormal**. It orders DICOM slices using 3D physical normal projection (`ImageOrientationPatient` + `ImagePositionPatient`), normalizes physical coordinates to `[0.0, 1.0]` prior to foreground filtering, and uses a frozen **DINOv2-Base** Vision Transformer (`dinov2_vitb14`) for 2D slice feature extraction combined with **Attention / Position-Aware Attention Pooling** to aggregate variable slice counts (17 to 33 slices) into a unified 768-D patient representation.
 
 Two main clinical experiments (ablations) are supported:
 1. **Ablation 1 (Age-Aware)**: Uses `bridge.xlsx` (400 Normal including 41 `non_significant` mild age-expected cases vs 456 Abnormal). Patient age is normalized and concatenated to the patient MRI embedding before the classification head.
@@ -29,23 +29,23 @@ Two main clinical experiments (ablations) are supported:
 | Backbone | Pooling | Val ROC-AUC | Test ROC-AUC (`test_data_mri1`) | Test Acc | Test Bal. Acc | Test Sens | Test Spec | Test F1 |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **DINOv2-Base** | **Attention (`v3`)** | **0.9269** | **0.9496** | **89.23%** | **89.45%** | 88.00% | **90.91%** | **0.9041** |
-| DINOv2-Base | Position-Aware Attn (`v2`) | 0.9208 | 0.9336 | 84.62% | 83.27% | **92.00%** | 74.55% | 0.8734 |
+| DINOv2-Base | Position-Aware Attn (`v2`) | 0.9158 | 0.9297 | 83.85% | 82.61% | **90.67%** | 74.55% | 0.8662 |
 | DINOv2-Base | Mean | 0.9105 | 0.9350 | 70.00% | 74.00% | 48.00% | 100.00% | 0.6486 |
 | DINOv2-Base | Max | 0.8350 | 0.8776 | 83.08% | 83.39% | 81.33% | 85.45% | 0.8472 |
-| ResNet-18 | Position-Aware Attn | 0.8768 | 0.9258 | 81.54% | 82.30% | 77.33% | 87.27% | 0.8286 |
+| ResNet-18 | Position-Aware Attn | 0.8686 | 0.9229 | 83.08% | 84.12% | 77.33% | 90.91% | 0.8406 |
 | ResNet-18 | Attention | 0.8621 | 0.9198 | 83.08% | 83.64% | 80.00% | 87.27% | 0.8451 |
 | ResNet-18 | Mean | 0.8810 | 0.9307 | 76.15% | 78.36% | 64.00% | 92.73% | 0.7559 |
 | ResNet-18 | Max | 0.8325 | 0.8890 | 79.23% | 81.03% | 69.33% | 92.73% | 0.7939 |
 
 #### 🌟 v2 Models (>750 Training Samples, Evaluated on `test_data_mri1` 130 Patients)
 - **Age-Aware v2** (`checkpoints/best_module1_age_aware_v2.pt`):
-  - **Test ROC-AUC**: **0.9045** | **Test Accuracy**: **82.31%** | **Balanced Acc**: **82.97%**
-  - **Sensitivity**: **78.67%** | **Specificity**: **87.27%** | **F1 Score**: **0.8369**
-  - **Validation ROC-AUC**: **0.9037** | **Val Accuracy**: **83.00%**
+  - **Test ROC-AUC**: **0.9183** | **Test Accuracy**: **82.31%** | **Balanced Acc**: **83.21%**
+  - **Sensitivity**: **77.33%** | **Specificity**: **89.09%** | **F1 Score**: **0.8345**
+  - **Validation ROC-AUC**: **0.8908** | **Val Accuracy**: **80.00%**
 - **Age-Independent v2** (`checkpoints/best_module1_age_independent_v2.pt`):
-  - **Test ROC-AUC**: **0.9336** | **Test Accuracy**: **84.62%** | **Balanced Acc**: **83.27%**
-  - **Sensitivity**: **92.00%** | **Specificity**: **74.55%** | **F1 Score**: **0.8734**
-  - **Validation ROC-AUC**: **0.9208** | **Val Accuracy**: **84.00%**
+  - **Test ROC-AUC**: **0.9297** | **Test Accuracy**: **83.85%** | **Balanced Acc**: **82.61%**
+  - **Sensitivity**: **90.67%** | **Specificity**: **74.55%** | **F1 Score**: **0.8662**
+  - **Validation ROC-AUC**: **0.9158** | **Val Accuracy**: **83.00%**
 
 #### 📌 v1 Baseline Models (70/15/15 BrainGen Cohort Split)
 - **Age-Aware v1** (`checkpoints/best_module1_age_aware.pt`): Val ROC-AUC: **0.8566** | Val Acc: **76.0%** | Sens: **77.9%** | Spec: **73.8%**
@@ -112,8 +112,8 @@ pip install -r requirements.txt
 # Verify Dataset
 python -m src.verify_dataset
 
-# Preprocess DICOMs & Cache DINOv2 Features
-python -m src.preprocess
+# Preprocess DICOMs & Cache DINOv2 Features (add --force to regenerate)
+python -m src.preprocess --backbone dinov2 --batch_size 16
 
 # Train Best v3 Model (DINOv2 + Attention Pooling, Age-Independent)
 python -m src.train --ablation age_independent --version v3 --backbone dinov2 --pooling attention

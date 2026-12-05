@@ -57,18 +57,18 @@ class TestHealthAndModels:
         assert v3["accuracy"] == pytest.approx(89.23, abs=0.02)
 
         v2_ind = by_id["dinov2_pos_attn_v2_age_ind"]["metrics_at_default"]
-        assert v2_ind["roc_auc"] == pytest.approx(0.9336, abs=1e-4)
-        assert v2_ind["accuracy"] == pytest.approx(84.62, abs=0.02)
-        assert v2_ind["sensitivity"] == pytest.approx(92.00, abs=0.02)
+        assert v2_ind["roc_auc"] == pytest.approx(0.9297, abs=1e-4)
+        assert v2_ind["accuracy"] == pytest.approx(83.85, abs=0.02)
+        assert v2_ind["sensitivity"] == pytest.approx(90.67, abs=0.02)
         assert v2_ind["specificity"] == pytest.approx(74.55, abs=0.02)
 
         v2_aware = by_id["dinov2_pos_attn_v2_age_aware"]["metrics_at_default"]
-        assert v2_aware["roc_auc"] == pytest.approx(0.9045, abs=1e-4)
+        assert v2_aware["roc_auc"] == pytest.approx(0.9183, abs=1e-4)
         assert v2_aware["accuracy"] == pytest.approx(82.31, abs=0.02)
-        assert v2_aware["balanced_accuracy"] == pytest.approx(82.97, abs=0.02)
-        assert v2_aware["sensitivity"] == pytest.approx(78.67, abs=0.02)
-        assert v2_aware["specificity"] == pytest.approx(87.27, abs=0.02)
-        assert v2_aware["f1_score"] == pytest.approx(0.8369, abs=1e-4)
+        assert v2_aware["balanced_accuracy"] == pytest.approx(83.21, abs=0.02)
+        assert v2_aware["sensitivity"] == pytest.approx(77.33, abs=0.02)
+        assert v2_aware["specificity"] == pytest.approx(89.09, abs=0.02)
+        assert v2_aware["f1_score"] == pytest.approx(0.8345, abs=1e-4)
 
     def test_model_performance_roc_and_threshold_shift(self, client: TestClient):
         resp_default = client.get("/api/models/dinov2_pos_attn_v2_age_aware/performance?threshold=0.50")
